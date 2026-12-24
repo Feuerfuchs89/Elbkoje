@@ -234,6 +234,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
+const ENGINE_V = '7';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -561,7 +562,7 @@ function rasterize(D, cs) {
 /* ================================================================ Rechenkern */
 function startWorker() {
   if (worker) worker.terminate();
-  worker = new Worker('engine.js');
+  worker = new Worker('engine.js?v=' + ENGINE_V);   // Version im Namen: Browser und GitHub-Pages-Cache laden sonst den alten Rechenkern
   worker.onmessage = e => {
     const m = e.data;
     if (m.type === 'ready') { ready = true; GRID.info = m.info; NEED = m.need || null; FID = m.fid || null; FXI = m.fxi || null; FETA = m.feta || null; FCELLS = null; if (FID) { FCELLS = []; for (let k = 0; k < FID.length; k++) { const f = FID[k]; if (f >= 0) (FCELLS[f] || (FCELLS[f] = [])).push(k); } } dataInfo(); compute(); }
