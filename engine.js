@@ -500,6 +500,42 @@ function buildFloodNeed(gMW) {
     }
   }
   S.need = need; S.Hmw = Hmw;
+  // für die Flutung je Szenario in absoluten Höhen: Weitergabe-Höhe (3×3-Maximum wie oben) und gesperrter Rand
+  const zEff = new Float32Array(N);
+  for (let k = 0; k < N; k++) zEff[k] = eEff[k] <= -10 ? -1e9 : eEff[k] >= 50 ? 1e9 : eEff[k] + Hmw[k];
+  S.zEff = zEff;
+}
+
+// Flutung je Szenario: Das Wasser läuft von den Flusszellen aus über Land, solange sein Spiegel über dem Gelände liegt.
+// Der Spiegel einer Fläche ist der ihres Zulaufs (Zelle, über die das Wasser kam), höchstens aber der Flussspiegel vor
+// Ort. So füllt sich ein Polder nur, wenn das Wasser seinen Deich am Zulauf tatsächlich übersteigt – ein Polder an der
+// Mulde läuft nicht voll, nur weil die Elbe an anderer Stelle 5 m gestiegen ist.
+function floodFill(Hc, src) {
+  const { N, nx, zland, zEff } = S, L = new Float32Array(N).fill(-Infinity);
+  let hv = new Float32Array(1 << 16), hk = new Int32Array(1 << 16), hn = 0;
+  const push = (v, k) => {   // Max-Heap
+    if (hn === hv.length) { const a = new Float32Array(hn * 2), b = new Int32Array(hn * 2); a.set(hv); b.set(hk); hv = a; hk = b; }
+    let i = hn++; while (i > 0) { const pa = (i - 1) >> 1; if (hv[pa] >= v) break; hv[i] = hv[pa]; hk[i] = hk[pa]; i = pa; } hv[i] = v; hk[i] = k;
+  };
+  const pop = () => {
+    const k = hk[0], lv = hv[--hn], lk = hk[hn]; let i = 0;
+    while (true) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && hv[c + 1] > hv[c]) c++; if (hv[c] <= lv) break; hv[i] = hv[c]; hk[i] = hk[c]; i = c; }
+    hv[i] = lv; hk[i] = lk; return k;
+  };
+  for (let k = 0; k < N; k++) if (src[k] && isFinite(Hc[k])) { L[k] = Hc[k]; push(Hc[k], k); }
+  const done = new Uint8Array(N);
+  while (hn) {
+    const k = pop(); if (done[k]) continue; done[k] = 1;
+    const lk = L[k]; if (!(lk > zEff[k]) && !src[k]) continue;   // reicht nur zum Benetzen, nicht zum Weiterleiten
+    const i = k % nx, nb = [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx];
+    for (const b of nb) {
+      if (b < 0 || b >= N || done[b] || src[b]) continue;
+      const lb = Math.min(lk, isFinite(Hc[b]) ? Hc[b] + 0.05 : lk);
+      if (!(lb > zland[b]) && !(lb > zEff[b])) continue;
+      if (lb > L[b]) { L[b] = lb; push(lb, b); }
+    }
+  }
+  return L;
 }
 
 /* ------------------------------------------------------------ Tiefe */
@@ -573,11 +609,20 @@ function depth(p) {
   let nFl = 0;
   if (S.need) {
     const NV = [p.nWiese, p.nStrauch, p.nGebuesch, p.nWald], zl = S.zland, veg = S.veg;
+    // Spiegel je Zelle; Quellen sind die Flusszellen mit ihrem Spiegel
+    const Hc = new Float32Array(N), src = new Uint8Array(N);
+    let anyNeed = false;
     for (let k = 0; k < N; k++) {
-      if (act[k] || !(S.need[k] < 20)) continue;
-      const H = elbeH ? cellH(elbeH, k, p.dWM) : S.Hmw[k] + dW;
+      if (act[k]) { src[k] = 1; Hc[k] = isFinite(wse && wse[k]) ? wse[k] : (elbeH ? cellH(elbeH, k, p.dWM) : S.Hmw[k] + dW); continue; }
+      Hc[k] = elbeH ? cellH(elbeH, k, p.dWM) : S.Hmw[k] + dW;
+      if (S.need[k] < Hc[k] - S.Hmw[k] - 0.02) anyNeed = true;
+    }
+    const Lf = anyNeed && S.zEff ? floodFill(Hc, src) : null;
+    for (let k = 0; k < N; k++) {
+      if (act[k] || !Lf) continue;
+      const H = Lf[k];
       if (!isFinite(H) || !isFinite(zl[k])) continue;
-      if (S.need[k] < H - S.Hmw[k] - 0.02) {
+      {
         const hh = H - zl[k]; if (!(hh > p.hmin)) continue;
         const vc = veg ? Math.min(3, veg[k]) : 0;
         h[k] = hh; nM[k] = NV[vc]; d50[k] = 0.0003; flood[k] = 1; act[k] = 1; wse[k] = H; nFl++;

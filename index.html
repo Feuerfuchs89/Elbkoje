@@ -177,7 +177,7 @@ canvas.spark{width:100%;height:90px;background:#0b1a29;border-radius:10px}
    <h3>Buhnenfelder</h3>
    <p class="mut">Für jedes Feld zwischen zwei Buhnen bestimmt die Elbkoje Buhnenlänge L und Feldlänge F. Nach Feld- und Laborversuchen (Sukhodolov &amp; Uijttewaal 2002, Uijttewaal et al. 2001) bildet sich bei L/F ≥ 0,5 <b>eine Walze</b>, bei längeren Feldern eine <b>Hauptwalze</b> am unteren Buhnenrand und eine schwächere, <b>gegenläufige Nebenwalze</b> in der oberen Ufer-Ecke. Die Walze wird an der Kopflinie von der Hauptströmung mitgerissen (≈ 30 % der Geschwindigkeit am Kopf), am Ufer läuft das Wasser stromauf. An der Kopflinie liegt die Mischungsschicht mit abgelösten Wirbeln (Austausch mit dem Fluss), am Buhnenkopf der Kolk, im Walzenzentrum und in der Nebenwalze setzt sich Feinsediment ab. Steigt das Wasser über die Buhnenkrone, werden die Walzen abgebaut und das Feld durchströmt. Bei Niedrigwasser fallen ufernahe Feldteile und Bänke trocken.</p>
    <h3>Hochwasser und Aue</h3>
-   <p class="mut">Gelände: Digitales Geländemodell (DGM1) Sachsen-Anhalt; Bewuchs: Oberflächenmodell minus Geländemodell (DOM1 − DGM1) – über 8 m Wald/Bäume, 2,5–8 m Gebüsch, 0,7–2,5 m Sträucher/Röhricht. Überflutet ist nur Gelände unter dem Wasserspiegel, das mit dem Fluss verbunden ist (Priority-Flood: Deiche und Geländerücken halten, Senken dahinter bleiben trocken). Auf der Aue fließt das Wasser nach Manning mit Rauheit je Bewuchs (Wiese/Acker n = 0,035, Sträucher 0,06, Gebüsch 0,09, Wald 0,13; Richtwerte nach Chow 1959). Deichbruch, Qualmwasser, mobile Schutzwände, Siele und Deichverteidigung sind nicht modelliert; Gräben durch Deiche (bis etwa 16 m breit) gelten als geschlossen; Deichlinien aus OpenStreetMap (man_made=dyke, Hochwasserschutzwände) werden auf mindestens HHW 2013 + 0,8 m geschlossen, wenn sie überwiegend höchstens 1 m darunter liegen (Deichscharten und Durchlässe gelten als verschlossen), Bahn- und Straßendämme behalten ihre Höhe. Wie gut Deiche abgebildet sind, hängt von der Rasterweite des Geländemodells ab – Ergebnis ist eine Modellvorstellung, keine amtliche Überschwemmungskarte (dafür: Hochwassergefahrenkarten des LHW Sachsen-Anhalt).</p>
+   <p class="mut">Gelände: Digitales Geländemodell (DGM1) Sachsen-Anhalt; Bewuchs: Oberflächenmodell minus Geländemodell (DOM1 − DGM1) – über 8 m Wald/Bäume, 2,5–8 m Gebüsch, 0,7–2,5 m Sträucher/Röhricht. Überflutet ist nur Gelände unter dem Wasserspiegel, das mit dem Fluss verbunden ist: Das Wasser läuft von Elbe und Mulde aus über Land, der Spiegel einer Fläche ist der ihres Zulaufs (höchstens der Flussspiegel vor Ort) – ein Polder läuft nur voll, wenn sein Deich am Zulauf überströmt wird. Auf der Aue fließt das Wasser nach Manning mit Rauheit je Bewuchs (Wiese/Acker n = 0,035, Sträucher 0,06, Gebüsch 0,09, Wald 0,13; Richtwerte nach Chow 1959). Deichbruch, Qualmwasser, mobile Schutzwände, Siele und Deichverteidigung sind nicht modelliert; Gräben durch Deiche (bis etwa 16 m breit) gelten als geschlossen; Deichlinien aus OpenStreetMap (man_made=dyke, Hochwasserschutzwände) werden auf mindestens HHW 2013 + 0,8 m geschlossen, wenn sie überwiegend höchstens 1 m darunter liegen (Deichscharten und Durchlässe gelten als verschlossen), kurze Dämme, die an einen Hauptdeich anschließen, ebenso; offene Deichenden werden bis 400 m zum nächsten Deich bzw. bis 150 m zu hochwasserfreiem Gelände durchgezogen, und Geländekämme bis 1,2 m unter HHW (Deiche, die in OpenStreetMap fehlen oder im Raster zu flach geraten) gelten als Deichkrone. Andere Bahn- und Straßendämme behalten ihre Höhe. Wie gut Deiche abgebildet sind, hängt von der Rasterweite des Geländemodells ab – Ergebnis ist eine Modellvorstellung, keine amtliche Überschwemmungskarte (dafür: Hochwassergefahrenkarten des LHW Sachsen-Anhalt).</p>
    <h3>Strömungslehre im Modell</h3>
    <p class="mut"><b>Tiefe:</b> Querprofil aus dem Uferabstand, Talweg nach Pegel; in Kurven Quergefälle nach Rozovskii (Prallhang tief, Gleithang flach). <b>Strömung:</b> Abfluss nach Manning verteilt (∇·(h<sup>5/3</sup>/n ∇φ) = Q), Massenerhaltung exakt. <b>Wirbel:</b> Totwasserzonen mit Stromfunktion ∇²ψ = −ω, angetrieben von der Scherung am Stromstrich. <b>Sohle:</b> Sohlschub τ = ρ g n² u² / h<sup>1/3</sup>, Shields-Zahl, Geschiebe nach Meyer-Peter/Müller, Spiralströmung nach Engelund, Exner-Gleichung (Upwind); in Kehrwassern zusätzlich Schwebstoff-Verlandung.</p>
    <h3>Quellen</h3>
@@ -234,7 +234,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '14';
+const ENGINE_V = '16';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -1155,7 +1155,7 @@ function parUI() {
 }
 function dataInfo() {
   const i = GRID.info || {};
-  $('#dataKV').innerHTML = `<span>Quelle</span><b>${OSM ? OSM.src : '–'}</b><span>Stand</span><b>${OSM && OSM.t ? new Date(OSM.t).toLocaleDateString('de-DE') : '–'}</b><span>Raster</span><b>${GRID.nx} × ${GRID.ny} à ${GRID.cs} m</b><span>Wasserzellen im Netz</span><b>${fmt(i.aktiv, 0)}</b><span>Zuflüsse</span><b>${(i.zufluesse || []).map(z => (z.river === 2 ? 'Mulde' : 'Elbe') + ' (' + z.n + ')').join(', ') || '–'}</b><span>Häfen</span><b>${HARB.map(h => h.name).join(', ') || '–'}</b><span>Buhnen</span><b>${PREP ? PREP.groynes.length : 0}</b><span>Landschaft</span><b>${CFG.landInfo || '–'}</b><span>Gelände/Bewuchs</span><b>${TER ? `${TER.quelle || 'DGM1/DOM1 LSA'}, ${TER.cellsize} m` : DGM ? 'Gelände aus DGM-W, Bewuchs fehlt (überall Wiese)' : 'fehlt (Action „Gelände Dessau“ in der Seekoje)'}</b><span>Buhnenfelder</span><b>${i.buhnenfelder || 0} (Buhnen aus dem Gelände: ${DGM_BUHNEN}, Kessel aus der Uferform: ${i.buhnenUfer || 0})</b><span>Deiche/Dämme (OSM)</span><b>${DEICHE_N} Linien, davon ${DEICHE_HAUPT} Hochwasserdeiche geschlossen</b><span>Gelände/Sohle</span><b>${DGM ? `DGM-W Elbe 2022, ${DGM.cellsize} m, ${DGM.abdeckung_prozent} % abgedeckt` : 'Modell (DGM-W in der Seekoje bauen)'}</b>`;
+  $('#dataKV').innerHTML = `<span>Quelle</span><b>${OSM ? OSM.src : '–'}</b><span>Stand</span><b>${OSM && OSM.t ? new Date(OSM.t).toLocaleDateString('de-DE') : '–'}</b><span>Raster</span><b>${GRID.nx} × ${GRID.ny} à ${GRID.cs} m</b><span>Wasserzellen im Netz</span><b>${fmt(i.aktiv, 0)}</b><span>Zuflüsse</span><b>${(i.zufluesse || []).map(z => (z.river === 2 ? 'Mulde' : 'Elbe') + ' (' + z.n + ')').join(', ') || '–'}</b><span>Häfen</span><b>${HARB.map(h => h.name).join(', ') || '–'}</b><span>Buhnen</span><b>${PREP ? PREP.groynes.length : 0}</b><span>Landschaft</span><b>${CFG.landInfo || '–'}</b><span>Gelände/Bewuchs</span><b>${TER ? `${TER.quelle || 'DGM1/DOM1 LSA'}, ${TER.cellsize} m` : DGM ? 'Gelände aus DGM-W, Bewuchs fehlt (überall Wiese)' : 'fehlt (Action „Gelände Dessau“ in der Seekoje)'}</b><span>Buhnenfelder</span><b>${i.buhnenfelder || 0} (Buhnen aus dem Gelände: ${DGM_BUHNEN}, Kessel aus der Uferform: ${i.buhnenUfer || 0})</b><span>Deiche/Dämme (OSM)</span><b>${DEICHE_N} Linien, davon ${DEICHE_HAUPT} Hochwasserdeiche geschlossen, ${DEICHE_BRUECKEN} offene Deichenden angeschlossen, ${fmt(DEICHE_GELAENDE * GRID.cs * GRID.cs / 1e4, 1)} ha Deichkrone aus dem Gelände</b><span>Gelände/Sohle</span><b>${DGM ? `DGM-W Elbe 2022, ${DGM.cellsize} m, ${DGM.abdeckung_prozent} % abgedeckt` : 'Modell (DGM-W in der Seekoje bauen)'}</b>`;
 }
 function ebenen() {
   const e = $('#ebene'); e.replaceChildren(el('h4', { textContent: 'Strömung' }));
@@ -1292,7 +1292,43 @@ function deicheSchliessen(zland, water, R) {
   const G_ = Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; });
   const hhw = (i, j) => { let s = 0, w = 0; for (const g of G_) { const ww = 1 / ((i - g.i) ** 2 + (j - g.j) ** 2 + 1); s += g.H * ww; w += ww; } return s / w; };
   const isDeich = t => t && (/^(dyke|embankment|flood_wall)$/.test(t.man_made || '') || t.embankment === 'yes' || t.barrier === 'flood_wall');
+  // Deichkronen aus dem Gelände: Auf dem 5–6-m-Raster wird eine 3–4 m breite Deichkrone flachgerechnet, und Deiche, die
+  // in OSM fehlen, bekämen sonst Lücken. Kämme (beidseitig ≥ 0,8 m Abfall auf 15–25 m), deren Krone bis auf 1,2 m an
+  // HHW heranreicht, gelten als Hochwasserschutz und werden auf HHW + 0,5 m gesetzt; Lücken bis ~35 m dazwischen
+  // schließt eine Grauwert-Schließung (erst Maximum, dann Minimum über 7 × 7 Zellen).
+  let geleDeich = 0, gm = null;
+  {
+    const N = nx * ny, r = 3, A = new Float32Array(N), B = new Float32Array(N);
+    const pass = (src, dst, isMax, horiz) => {
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        let m = isMax ? -1e9 : 1e9;
+        for (let t = -r; t <= r; t++) { const ii = horiz ? i + t : i, jj = horiz ? j : j + t; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const v = src[jj * nx + ii]; if (isMax ? v > m : v < m) m = v; }
+        dst[j * nx + i] = m;
+      }
+    };
+    const Z0 = new Float32Array(N); for (let k = 0; k < N; k++) Z0[k] = water[k] || !isFinite(zland[k]) ? -1e9 : zland[k];
+    pass(Z0, A, true, true); pass(A, B, true, false); for (let k = 0; k < N; k++) if (Z0[k] < -1e8) B[k] = 1e9;
+    pass(B, A, false, true); pass(A, B, false, false);   // B = geschlossenes Gelände
+    const d = Math.max(2, Math.round(18 / GRID.cs)), dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+    const hwG = new Float32Array(N); for (let j = 0; j < ny; j += 8) for (let i = 0; i < nx; i += 8) { const h = hhw(i, j); for (let b = 0; b < 8 && j + b < ny; b++) for (let c = 0; c < 8 && i + c < nx; c++) hwG[(j + b) * nx + i + c] = h; }
+    const neu = [];
+    for (let j = d; j < ny - d; j++) for (let i = d; i < nx - d; i++) {
+      const k = j * nx + i; if (water[k] || !(B[k] < 1e8)) continue;
+      const c0 = B[k], hw = hwG[k]; if (c0 < hw - 1.2 || c0 >= hw + 0.5) continue;
+      let kamm = false;
+      for (const [dx, dy] of dirs) {
+        const k1 = (j + dy * d) * nx + i + dx * d, k2 = (j - dy * d) * nx + i - dx * d;
+        const z1 = Z0[k1], z2 = Z0[k2];
+        if ((z1 < -1e8 || c0 - z1 >= 0.8) && (z2 < -1e8 || c0 - z2 >= 0.8) && !(z1 < -1e8 && z2 < -1e8)) { kamm = true; break; }
+      }
+      if (kamm) neu.push(k);
+    }
+    gm = new Uint8Array(N); for (const k of neu) gm[k] = 1;
+    for (const k of neu) { const z = hwG[k] + 0.5; if (!(zland[k] >= z)) { zland[k] = z; geleDeich++; } }
+  }
+  DEICHE_GELAENDE = geleDeich;
   let n = 0; DEICHE_HAUPT = 0;
+  const hauptM = new Uint8Array(nx * ny), linien = [];
   for (const e of OSM.elements) {
     if (e.type !== 'way' || !e.geometry || !isDeich(e.tags)) continue;
     const wand = /flood_wall/.test((e.tags.man_made || '') + (e.tags.barrier || '')), deich = wand || e.tags.man_made === 'dyke';
@@ -1308,25 +1344,81 @@ function deicheSchliessen(zland, water, R) {
     }
     if (!S_.length) continue;
     // Hauptdeich? Wenn der Großteil der Linie (80 %) höchstens 1 m unter HHW liegt, ist es ein Hochwasserdeich mit Lücken
-    // (Scharten, Rasterung) → ganz schließen auf HHW + Freibord. Niedrige Sommerdeiche und Bahn-/Straßendämme behalten
-    // ihre Höhe, nur Rasterlücken werden mit der Krone der Nachbarschaft gefüllt (Brücken sind eigene Wege und bleiben offen).
+    // (Scharten, Rasterung) → ganz schließen auf HHW + Freibord. Dämme (embankment) ebenso, wenn sie fast bis HHW reichen
+    // und länger als 200 m sind – viele Elbdeiche sind in OSM nur als Damm erfasst.
     const cr = S_.map(q => q[2] - q[3]).filter(isFinite).sort((p, q) => p - q), p80 = cr.length ? cr[Math.floor(cr.length * 0.8)] : -9;
-    // Dämme (embankment) zählen ebenfalls als Hochwasserschutz, wenn sie fast bis HHW reichen und länger als 200 m sind –
-    // viele Elbdeiche sind in OSM nur als Damm erfasst
-    const lang = S_.length * 0.5 * GRID.cs >= 200, haupt = (deich && p80 >= -1.0) || (!deich && lang && p80 >= -0.6), kroneWeg = cr.length ? cr[Math.floor(cr.length * 0.8)] : -9;
-    for (const [fi, fj, crest, hw] of S_) {
-      const ziel = haupt ? Math.max(crest, hw + kroneWeg, hw + (wand ? 0.5 : 0.8)) : crest;
+    const lang = S_.length * 0.5 * GRID.cs >= 200, haupt = (deich && p80 >= -1.0) || (!deich && lang && p80 >= -0.6);
+    linien.push({ S_, p80, haupt, wand, deich });
+    n++;
+  }
+  const setze = (L_, voll) => {
+    for (const [fi, fj, crest, hw] of L_.S_) {
+      const ziel = voll ? Math.max(crest, hw + L_.p80, hw + (L_.wand ? 0.5 : 0.8)) : crest;
       if (!isFinite(ziel)) continue;
       for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {   // 2 Zellen breit, damit keine Diagonallücke bleibt
         const ii = Math.floor(fi) + c, jj = Math.floor(fj) + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
-        const k = jj * nx + ii; if (water[k]) continue; if (!(zland[k] >= ziel)) zland[k] = ziel;
+        const k = jj * nx + ii; if (water[k]) continue; if (!(zland[k] >= ziel)) zland[k] = ziel; if (voll) hauptM[k] = 1;
       }
     }
-    if (haupt) DEICHE_HAUPT++;
-    n++;
+  };
+  for (const L_ of linien) if (L_.haupt) { setze(L_, true); L_.voll = true; DEICHE_HAUPT++; }
+  // Verbindungsstücke: kurze Dämme/Deichabschnitte, die an einem Hauptdeich enden (Anschluss zweier Deichlinien, Rampe,
+  // Deichscharte), werden mit geschlossen – sonst bleibt genau dort die Lücke, durch die der Polder vollläuft
+  const amHaupt = (fi, fj) => { const r = Math.ceil(40 / GRID.cs), i0 = Math.round(fi), j0 = Math.round(fj); for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) { const ii = i0 + c, jj = j0 + b; if (ii >= 0 && jj >= 0 && ii < nx && jj < ny && hauptM[jj * nx + ii]) return true; } return false; };
+  for (const L_ of linien) {
+    if (L_.haupt) continue;
+    const a = L_.S_[0], z = L_.S_[L_.S_.length - 1];
+    if (L_.p80 >= -2.5 && (amHaupt(a[0], a[1]) || amHaupt(z[0], z[1]))) { setze(L_, true); L_.voll = true; DEICHE_HAUPT++; }
+    else setze(L_, false);
   }
+  // Deichenden verbinden: endet ein Hauptdeich offen, läuft der Polder in der Simulation genau dort voll (OSM-Lücke,
+  // Rampe, Anschluss an eine Straße auf Damm). Jedes offene Ende wird zum nächsten anderen Hauptdeich oder zu
+  // hochwasserfreiem Gelände (≥ HHW + 0,3 m) im Umkreis von 150 m durchgezogen.
+  const lid = new Int32Array(nx * ny).fill(-1), hauptL = linien.filter(L_ => L_.voll);
+  hauptL.forEach((L_, id) => { for (const [fi, fj] of L_.S_) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) { const ii = Math.floor(fi) + c, jj = Math.floor(fj) + b; if (ii >= 0 && jj >= 0 && ii < nx && jj < ny) lid[jj * nx + ii] = id; } });
+  const rr = Math.ceil(400 / GRID.cs), rrG = Math.ceil(150 / GRID.cs);   // zu einem anderen Deich bis 400 m, zu hohem Gelände bis 150 m
+  let bruecken = 0;
+  // großes hochwasserfreies Gelände (zusammenhängend ≥ 2 ha) – kleine Kuppen taugen nicht als Deichanschluss
+  const big = new Uint8Array(nx * ny);
+  {
+    const hiM = new Uint8Array(nx * ny); for (let k = 0; k < nx * ny; k++) if (!water[k] && zland[k] >= hhw(k % nx, (k / nx) | 0) + 0.3) hiM[k] = 1;
+    const seen = new Uint8Array(nx * ny), minC = Math.ceil(20000 / (GRID.cs * GRID.cs));
+    for (let s0 = 0; s0 < nx * ny; s0++) {
+      if (!hiM[s0] || seen[s0]) continue; const comp = [s0]; seen[s0] = 1;
+      for (let h = 0; h < comp.length; h++) { const k = comp[h], i = k % nx; for (const dd of [1, -1, nx, -nx]) { const kk = k + dd; if (kk < 0 || kk >= nx * ny || Math.abs(kk % nx - i) > 1 || seen[kk] || !hiM[kk]) continue; seen[kk] = 1; comp.push(kk); } }
+      if (comp.length >= minC) for (const k of comp) big[k] = 1;
+    }
+  }
+  hauptL.forEach((L_, id) => {
+    const N_ = L_.S_.length, back = Math.min(N_ - 1, Math.ceil(30 / GRID.cs * 2));
+    for (const [e, f] of [[L_.S_[0], L_.S_[back]], [L_.S_[N_ - 1], L_.S_[N_ - 1 - back]]]) {
+      const i0 = Math.round(e[0]), j0 = Math.round(e[1]), hw = e[3];
+      let dx = e[0] - f[0], dy = e[1] - f[1]; const dl = Math.hypot(dx, dy); if (dl < 0.5) continue; dx /= dl; dy /= dl;   // Richtung über das Ende hinaus
+      let best = null, bd = 1e9;
+      for (let b = -rr; b <= rr; b++) for (let c = -rr; c <= rr; c++) {
+        const ii = i0 + c, jj = j0 + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const d = Math.hypot(b, c); if (d > rr || d >= bd || d < 1.5 || (c * dx + b * dy) < 0.26 * d) continue;   // nur im Kegel ±75° voraus
+        const k = jj * nx + ii;
+        if ((lid[k] >= 0 && lid[k] !== id) || (gm && gm[k] && lid[k] !== id) || (d <= rrG && big[k] && lid[k] !== id)) {
+          // nicht an den eigenen Deich anschließen (Ziel darf nicht direkt neben der eigenen Linie liegen)
+          let eigen = false;
+          for (let b2 = -4; b2 <= 4 && !eigen; b2++) for (let c2 = -4; c2 <= 4; c2++) { const k2 = (jj + b2) * nx + ii + c2; if (k2 >= 0 && k2 < nx * ny && lid[k2] === id) { eigen = true; break; } }
+          if (!eigen) { best = [ii, jj]; bd = d; }
+        }
+      }
+      if (!best) continue;
+      const ziel = hw + 0.8, L = Math.ceil(bd * 2);
+      for (let t = 0; t <= L; t++) {
+        const fi = e[0] + (best[0] - e[0]) * t / L, fj = e[1] + (best[1] - e[1]) * t / L;
+        for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) { const ii = Math.floor(fi) + c, jj = Math.floor(fj) + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const k = jj * nx + ii; if (water[k]) continue; if (!(zland[k] >= ziel)) zland[k] = ziel; }
+      }
+      bruecken++;
+    }
+  });
+  DEICHE_BRUECKEN = bruecken;
   DEICHE_N = n;
 }
+let DEICHE_BRUECKEN = 0, DEICHE_GELAENDE = 0;
 let DGM_BUHNEN = 0;
 function buhnenAusDGM(water, zbed, groyne0, nx, cs, lvAt) {
   if (!ZRAW) return groyne0;
