@@ -52,7 +52,7 @@ header h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.2px;flex:none}
 #tabs button.on{background:var(--pill);color:#fff}
 #panes{flex:1;overflow:auto;padding:0 16px 16px}
 .pane{display:none}.pane.on{display:block}
-.chart{background:#0b1b2a;border:1px solid var(--line);border-radius:12px;padding:8px 8px 4px;margin:6px 0}.chleg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin:2px 4px 4px}.chleg i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:5px;vertical-align:-1px}
+.chart svg{max-width:720px;display:block;margin:0 auto}.chart{background:#0b1b2a;border:1px solid var(--line);border-radius:12px;padding:8px 8px 4px;margin:6px 0}.chleg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin:2px 4px 4px}.chleg i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:5px;vertical-align:-1px}
 .chtip{position:fixed;z-index:3000;display:none;max-width:280px;background:#0b1b2a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--txt);pointer-events:none;box-shadow:0 4px 14px #0008}.chtip .mut{color:var(--mut);font-size:11px}
 .ckv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:8px 0}.ckv div{background:#0b1b2a;border:1px solid var(--line);border-radius:12px;padding:10px}.ckv b{display:block;font-size:20px;color:var(--txt)}.ckv span{font-size:12px;color:var(--mut)}
 #chText a,#chQ a{color:var(--acc)}#chQ div{margin:3px 0;font-size:12px}
@@ -190,12 +190,12 @@ canvas.spark{width:100%;height:90px;background:#0b1a29;border-radius:10px}
    <h3>Große Hochwasser – Scheitelwasserstände</h3>
    <div class="chart" id="chHW"></div>
    <p class="mut">Die Pegel liegen unterschiedlich hoch (Pegelnull), Werte nur innerhalb eines Pegels vergleichen.</p>
-   <h3>Dresden: Hochwasser über 700 cm je Zeitraum</h3>
+   <h3>Dresden: Hochwasser über 700 cm seit 1900</h3>
    <div class="chart" id="chFreq"></div>
-   <p class="mut">Winterhalbjahr = November bis April, Sommerhalbjahr = Mai bis Oktober. Gezählt sind nur die in den Quellen genannten Ereignisse ab 1800.</p>
+   <p class="mut">Winterhalbjahr = November bis April, Sommerhalbjahr = Mai bis Oktober. Seit 1900 ist die Liste vollständig: Im 20. Jahrhundert wurde 700 cm fünfmal überschritten, danach 2002, 2006 und 2013.</p>
    <h3>Höchster Abfluss je Kalendermonat</h3>
    <div class="chart" id="chMon"></div>
-   <p class="mut">Magdeburg-Strombrücke (Elbe, Reihe 1931–2014) und Golzern (Vereinigte Mulde, Reihe 1911–2023), aus den Deutschen Gewässerkundlichen Jahrbüchern. Die Jahreszahl steht am Balken.</p>
+   <p class="mut">Magdeburg-Strombrücke (Elbe, Reihe 1931–2014) und Golzern (Vereinigte Mulde, Reihe 1911–2023), aus den Deutschen Gewässerkundlichen Jahrbüchern. Die Jahreszahl steht an den großen Balken, alle anderen zeigt Antippen.</p>
    <h3>Niedrigwasser – Tiefststände</h3>
    <div class="chart" id="chNW"></div>
    <p class="mut">Ohne Wert: belegte Dürrejahre (Hungersteine, Fotos). Dresden 1954: niedrigster Abfluss seit 1806 mit 22,5 m³/s.</p>
@@ -268,7 +268,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '23';
+const ENGINE_V = '24';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -1703,15 +1703,16 @@ function chronik() {
   // 1) Hochwasser-Zeitleiste
   { const host = $('#chHW'), F = chFrame(host, 640, 260, { l: 44, r: 16, t: 24, b: 28 }, [1830, 2030], [600, 980], [1850, 1900, 1950, 2000], [600, 700, 800, 900], 'Scheitel (cm am Pegel)');
     for (const [p, y, mo, v, q] of CH_HW) {
-      const g = svgEl('g', {}), c = svgEl('circle', { cx: F.X(y + (mo - 0.5) / 12), cy: F.Y(v), r: 6, fill: CH_COL[p], stroke: '#0f2338', 'stroke-width': 2 });
-      const hit = svgEl('circle', { cx: F.X(y + (mo - 0.5) / 12), cy: F.Y(v), r: 14, fill: 'transparent' });
+      const jx = p === 'Dessau' ? 3 : p === 'Magdeburg' && y === 2013 ? -3 : 0;
+      const g = svgEl('g', {}), c = svgEl('circle', { cx: F.X(y + jx + (mo - 0.5) / 12), cy: F.Y(v), r: 6, fill: CH_COL[p], stroke: '#0f2338', 'stroke-width': 2 });
+      const hit = svgEl('circle', { cx: F.X(y + jx + (mo - 0.5) / 12), cy: F.Y(v), r: 14, fill: 'transparent' });
       g.append(c, hit); F.s.append(g); hov(hit, `<b>${p} ${MON[(mo + 1) % 12]} ${y}</b><br>${v} cm<br><span class="mut">${CHQ[q][0]}</span>`);
-      if ((p === 'Dresden' && v > 830) || (p !== 'Dresden' && y === 2013 && p === 'Magdeburg')) { const t = svgEl('text', { x: F.X(y) + 9, y: F.Y(v) + 4, fill: '#e8f1f6', 'font-size': 11 }); t.textContent = y; F.s.append(t); }
+      if ((p === 'Dresden' && v > 830) || p === 'Dessau') { const t = svgEl('text', { x: F.X(y + jx) + 9, y: F.Y(v) + 4, fill: '#e8f1f6', 'font-size': 11 }); t.textContent = y; F.s.append(t); }
     }
     chLegend(host, [[CH_COL.Dresden, 'Dresden'], [CH_COL.Magdeburg, 'Magdeburg-Strombrücke'], [CH_COL.Dessau, 'Dessau']]);
   }
   // 2) Dresden > 700 cm je Zeitraum, gestapelt Winter/Sommer
-  { const per = [[1800, 1849], [1850, 1899], [1900, 1949], [1950, 1999], [2000, 2026]], host = $('#chFreq');
+  { const per = [[1900, 1924], [1925, 1949], [1950, 1974], [1975, 1999], [2000, 2026]], host = $('#chFreq');
     const F = chFrame(host, 640, 220, { l: 44, r: 16, t: 24, b: 28 }, [0, per.length], [0, 6], [], [0, 2, 4, 6], 'Anzahl Ereignisse');
     per.forEach(([a, b], n) => {
       const w = CH_DD700.filter(([y, s]) => y >= a && y <= b && s === 'W'), s_ = CH_DD700.filter(([y, s]) => y >= a && y <= b && s === 'S');
@@ -1722,7 +1723,7 @@ function chronik() {
         const y1 = y0 + arr.length, r = svgEl('rect', { x, y: F.Y(y1) + 1, width: bw, height: Math.max(1, F.Y(y0) - F.Y(y1) - 2), rx: 4, fill: CH_COL[k] });
         F.s.append(r); hov(r, `<b>${a}–${b}: ${arr.length} × ${nm}</b><br>${arr.map(q => q[0]).join(', ')}`); y0 = y1;
       }
-      const t = svgEl('text', { x: F.X(n + 0.5), y: 220 - 28 + 16, 'text-anchor': 'middle', fill: '#9fb6c6', 'font-size': 11 }); t.textContent = `${a}–${b === 2026 ? 'heute' : String(b).slice(2)}`; F.s.append(t);
+      const t = svgEl('text', { x: F.X(n + 0.5), y: 220 - 28 + 16, 'text-anchor': 'middle', fill: '#9fb6c6', 'font-size': 11 }); t.textContent = `${a}–${b === 2026 ? 'heute' : b}`; F.s.append(t);
       const tot = w.length + s_.length, tt = svgEl('text', { x: F.X(n + 0.5), y: F.Y(tot) - 6, 'text-anchor': 'middle', fill: '#e8f1f6', 'font-size': 12 }); tt.textContent = tot; F.s.append(tt);
     });
     chLegend(host, [[CH_COL.W, 'Winterhalbjahr (Nov–Apr)'], [CH_COL.S, 'Sommerhalbjahr (Mai–Okt)']]);
@@ -1760,7 +1761,7 @@ function chronik() {
   const Q = k => `<a href="${CHQ[k][1]}" target="_blank" rel="noopener">[${Object.keys(CHQ).indexOf(k) + 1}]</a>`;
   $('#chText').innerHTML = `
    <p><b>Hochwasser kommen in Gruppen.</b> In Dresden lagen allein 1900–1941 fünf Winterhochwasser über 700 cm ${Q('dd')}, danach sechzig Jahre lang kein einziges – bis 2002, 2006 und 2013 kurz hintereinander ${Q('dd')}. Das Hochwasser vom März 1845 gilt als das stärkste je an der Elbe registrierte Winterhochwasser ${Q('ddUe')}. Solche Häufungen und Pausen gehören zur natürlichen Schwankung.</p>
-   <p><b>Kein langfristiger Anstieg der extremen Hochwasser.</b> Die Auswertung von Elbe und Oder über Jahrhunderte zeigt: Winterhochwasser sind in den letzten 80–150 Jahren seltener geworden (weniger Eisstau), Sommerhochwasser zeigen keinen Trend ${Q('mud')}. Die Sommerhochwasser 2002 und 2013 entstanden aus tagelangem Starkregen; 2013 kam eine außerordentlich hohe Bodenfeuchte dazu ${Q('sax')}, und Mittlere Elbe, Saale und Mulde erreichten bisherige Höchstwerte ${Q('cedim')}. Deshalb stellte Dessau 2013 mit 746 cm den Rekord auf ${Q('peg')}.</p>
+   <p><b>Kein langfristiger Anstieg der extremen Hochwasser.</b> Die Auswertung von Elbe und Oder über Jahrhunderte zeigt: Winterhochwasser sind in den letzten 80–150 Jahren seltener geworden, Sommerhochwasser zeigen keinen Trend ${Q('mud')}. Die Sommerhochwasser 2002 und 2013 entstanden aus tagelangem Starkregen; 2013 kam eine außerordentlich hohe Bodenfeuchte dazu ${Q('sax')}, und Mittlere Elbe, Saale und Mulde erreichten bisherige Höchstwerte ${Q('cedim')}. Deshalb stellte Dessau 2013 mit 746 cm den Rekord auf ${Q('peg')}.</p>
    <p><b>Ausbau verschiebt die Pegelwerte.</b> In Magdeburg senkt der Umflutkanal bei großen Hochwassern den Wasserstand an der Strombrücke um bis zu 50 cm ${Q('pik')} – gleiche Abflüsse ergeben dort heute andere Pegelwerte als früher. Die Monatsrekorde der Abflüsse zeigen zugleich: Die größten Werte stammen aus dem Sommer (2013, 2002, 1954), aber auch aus Winter und Frühjahr (2011, 2006, 1981, 1974, 1941) – beide Jahreszeiten bleiben gefährlich ${Q('dgjMd')} ${Q('dgjGo')}.</p>
    <p><b>Niedrigwasser: Klima und Flussbett wirken zusammen.</b> Trockenjahre gab es immer – 1842, 1904 und 1911 belegen Hungersteine ${Q('hung')}, den niedrigsten Abfluss in Dresden seit 1806 hält der Januar 1954 mit 22,5 m³/s ${Q('ddNW')}. Neu ist die Häufung: Die Zahl der Niedrigwassertage im Sommer hat in Deutschland signifikant zugenommen, 2018–2020 waren drei Extremjahre in Folge ${Q('uba')}; an der Elbe sind Niedrigwassertage in den letzten 50 Jahren im Sommer zahlreicher geworden, im Winter gibt es noch keinen Trend ${Q('hh')}. 2026 könnte an der Elbe das Jahr mit dem niedrigsten Abfluss seit Messbeginn werden ${Q('igb')}.</p>
    <p><b>Bei Dessau ist ein Teil des Tiefstands hausgemacht.</b> Zwischen Torgau und Saalemündung tieft sich das Elbbett um bis zu 1,5 cm pro Jahr ein ${Q('uba2')}; die Sohlerosion wirkt seit mindestens Mitte der 1940er-Jahre, oberhalb von Wittenberg ufert die Elbe bei gleichem Abfluss immer später aus ${Q('ka')}. Ursachen sind Stromregulierung (Buhnen, Uferbefestigung) und fehlendes Geschiebe; dagegen helfen Geschiebezugabe und angepasste Buhnen ${Q('gab')}. Ein niedriger Pegel heißt deshalb nicht automatisch weniger Wasser – für Vergleiche über Jahrzehnte taugt der Abfluss besser als der Wasserstand.</p>
