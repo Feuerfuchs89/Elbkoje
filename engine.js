@@ -22,7 +22,16 @@ if (typeof self !== 'undefined' && typeof module === 'undefined') {
   self.onmessage = e => {
     const m = e.data;
     try {
-      if (m.cmd === 'setup') { setup(m); const nd = S.need ? S.need.slice() : null, fid = S.fid.slice(), fxi = S.fxi.slice(), feta = S.feta.slice(); emit('ready', { info: S.info, need: nd, fid, fxi, feta }, (nd ? [nd.buffer] : []).concat([fid.buffer, fxi.buffer, feta.buffer])); }
+      if (m.cmd === 'setup') {
+        setup(m); S.gMW = m.gaugesMW || null;
+        // Hochwasserspiegel HHW je Zelle (Elbe nach Kilometrierung, Mulde mit eigenem Spiegel bzw. Rückstau) – damit setzt die
+        // Oberfläche die Deiche auf die richtige Höhe (an der Mulde liegt HHW höher als an der Elbe daneben)
+        let hhw = null;
+        if (m.hhw && S.zland) { const Hf = wseFn({ gauges: m.hhw.gauges }); if (Hf) { hhw = new Float32Array(S.N); for (let k = 0; k < S.N; k++) hhw[k] = cellH(Hf, k, m.hhw.dWM || 0); } }
+        const nd = S.need ? S.need.slice() : null, fid = S.fid.slice(), fxi = S.fxi.slice(), feta = S.feta.slice();
+        emit('ready', { info: S.info, need: nd, fid, fxi, feta, hhw }, (nd ? [nd.buffer] : []).concat([fid.buffer, fxi.buffer, feta.buffer], hhw ? [hhw.buffer] : []));
+      }
+      else if (m.cmd === 'zland') { S.zland = m.zland; if (S.gMW) buildFloodNeed(S.gMW); const nd = S.need ? S.need.slice() : null; emit('need', { need: nd }, nd ? [nd.buffer] : []); }
       else if (m.cmd === 'run') sendResult(run(m.p, true));
       else if (m.cmd === 'progn') progn(m.p, m.days, m.pRef);
     } catch (err) { emit('error', { msg: String((err && err.stack) || err) }); }

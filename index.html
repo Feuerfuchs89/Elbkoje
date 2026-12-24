@@ -235,7 +235,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '18';
+const ENGINE_V = '19';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -569,6 +569,12 @@ function startWorker() {
   worker = new Worker('engine.js?v=' + ENGINE_V);   // Version im Namen: Browser und GitHub-Pages-Cache laden sonst den alten Rechenkern
   worker.onmessage = e => {
     const m = e.data;
+    if (m.type === 'ready' && m.hhw && ZL0) {   // Deiche mit dem echten HHW-Spiegel neu schließen, dann Überflutungsschwelle neu
+      HHWF = m.hhw; const z = ZL0.slice(), w = WAT1.slice();
+      deicheSchliessen(z, w, GRID.R);
+      worker.postMessage({ cmd: 'zland', zland: z });
+    }
+    if (m.type === 'need') { NEED = m.need || NEED; return; }
     if (m.type === 'ready') { ready = true; GRID.info = m.info; NEED = m.need || null; FID = m.fid || null; FXI = m.fxi || null; FETA = m.feta || null; FCELLS = null; if (FID) { FCELLS = []; for (let k = 0; k < FID.length; k++) { const f = FID[k]; if (f >= 0) (FCELLS[f] || (FCELLS[f] = [])).push(k); } } dataInfo(); compute(); }
     else if (m.type === 'result') onResult(m.r);
     else if (m.type === 'progress') busy('Prognose …', `${m.done}/${m.steps}`);
@@ -1308,8 +1314,9 @@ function setupWorker() {
       if (isFinite(b)) ter.zland[k] = isFinite(a) ? Math.max(a, b) : b;
     }
   }
-  if (ter.zland) deicheSchliessen(ter.zland, water || R.water, R);
-  worker.postMessage({ cmd: 'setup', nx: R.nx, ny: R.ny, cs: R.cs, water, groyne, weir: R.weir, cls: R.cls, harbors: HARB, lines: R.lines, inflows: R.inflows, outflows: R.outflows, zbed, ...ter });
+  if (ter.zland) { ZL0 = ter.zland.slice(); HHWF = null; deicheSchliessen(ter.zland, water || R.water, R); WAT1 = water || R.water; }
+  const Qh = qRating(CFG.HHW), hhw = ter.zland ? (({ gauges }) => ({ gauges, dWM: wmFromQ(Qh * 0.17) / 100 }))(params({ W: CFG.HHW, QE: Math.round(Qh * 0.83), QM: Math.round(Qh * 0.17), WM: wmFromQ(Qh * 0.17), src: 'szen' })) : null;
+  worker.postMessage({ cmd: 'setup', hhw, nx: R.nx, ny: R.ny, cs: R.cs, water, groyne, weir: R.weir, cls: R.cls, harbors: HARB, lines: R.lines, inflows: R.inflows, outflows: R.outflows, zbed, ...ter });
 }
 // Buhnen aus dem gemessenen Gelände: schmale Rücken im Flussbett, die bei Mittelwasser über den Wasserspiegel ragen und am
 // Ufer ansetzen (höchstens ~2 Zellen breit, bis 2500 m²). Sie werden als Buhnen ins Netz gelegt – fallen bei Niedrigwasser
@@ -1318,12 +1325,14 @@ function setupWorker() {
 // oft an Straßen- und Bahndurchlässen offen (Deichscharten, die bei Hochwasser mit Dammbalken verschlossen werden) oder durch
 // die Rasterung zu niedrig. Entlang der Deichlinie gilt mindestens die Kronenhöhe aus dem Gelände der Umgebung, wenigstens
 // aber HHW 2013 + 0,8 m Freibord – das Modell nimmt an, dass die Deiche halten (Deichbruch ist nicht modelliert).
-let DEICHE_N = 0, DEICHE_HAUPT = 0;
+let DEICHE_N = 0, DEICHE_HAUPT = 0, ZL0 = null, WAT1 = null, HHWF = null;   // Gelände vor dem Deichschluss, Wasser danach, HHW-Spiegel aus dem Kern
 function deicheSchliessen(zland, water, R) {
   if (!OSM || !OSM.elements) return;
   const nx = R.nx, ny = R.ny, H = gaugeH({ W: CFG.HHW || 746, src: 'szen' });
   const G_ = Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; });
-  const hhw = (i, j) => { let s = 0, w = 0; for (const g of G_) { const ww = 1 / ((i - g.i) ** 2 + (j - g.j) ** 2 + 1); s += g.H * ww; w += ww; } return s / w; };
+  const hhwIdw = (i, j) => { let s = 0, w = 0; for (const g of G_) { const ww = 1 / ((i - g.i) ** 2 + (j - g.j) ** 2 + 1); s += g.H * ww; w += ww; } return s / w; };
+  // 2. Durchgang: HHW-Spiegel vom Rechenkern (Elbe nach Kilometrierung, Mulde mit eigenem Spiegel) – sonst Näherung
+  const hhw = (i, j) => { const ii = Math.max(0, Math.min(nx - 1, Math.round(i))), jj = Math.max(0, Math.min(ny - 1, Math.round(j))), v = HHWF ? HHWF[jj * nx + ii] : NaN; return isFinite(v) ? Math.max(v, hhwIdw(i, j) - 0.3) : hhwIdw(i, j); };
   const isDeich = t => t && (/^(dyke|embankment|flood_wall)$/.test(t.man_made || '') || t.embankment === 'yes' || t.barrier === 'flood_wall');
   // Deichkronen aus dem Gelände: Auf dem 5–6-m-Raster wird eine 3–4 m breite Deichkrone flachgerechnet, und Deiche, die
   // in OSM fehlen, bekämen sonst Lücken. Kämme (beidseitig ≥ 0,8 m Abfall auf 15–25 m), deren Krone bis auf 1,2 m an
