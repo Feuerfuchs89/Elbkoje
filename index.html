@@ -548,7 +548,6 @@ function params(sz) {
 let setupLevel = null;
 function compute() {
   if (!ready) return;
-  if (DGM && !TER && GRID && GRID.zbed) { const H = gaugeH(), lv = Math.max(H.ROSSLAU, H.DESSAU); if (setupLevel == null || Math.abs(lv - setupLevel) > 0.05) { setupWorker(); return; } }
   busy(TER && SZ.W > CFG.MHW - 80 ? 'Rechne Hochwasser mit Aue …' : 'Rechne Strömung …', `${GRID.nx} × ${GRID.ny} Zellen à ${GRID.cs} m`);
   PROG = null; worker.postMessage({ cmd: 'run', p: params() });
 }
@@ -951,7 +950,7 @@ function setSzen(o, couple) {
 function szenUI() {
   $('#sW').value = SZ.W; $('#sQE').value = SZ.QE; $('#sQM').value = SZ.QM; $('#sWM').value = SZ.WM || 0;
   $('#vW').textContent = SZ.W + ' cm'; $('#vQE').textContent = SZ.QE + ' m³/s'; $('#vQM').textContent = SZ.QM + ' m³/s'; $('#vWM').textContent = (SZ.WM >= 0 ? '+' : '') + (SZ.WM || 0) + ' cm';
-  $('#hwWarn').innerHTML = SZ.W > CFG.MHW - 40 ? (TER ? '<div class="warn">Hochwasser: Die Elbkoje flutet die Aue nach dem Geländemodell (nur mit Verbindung zum Fluss, Deiche halten) und lässt das Wasser je nach Bewuchs schneller oder langsamer über die Vorländer fließen. Farbfläche „Überflutung“ zeigt die Wassertiefe auf der Aue.</div>' : '<div class="warn">Ab etwa Mittelhochwasser fließt ein Teil des Wassers über die Vorländer. Ohne Geländemodell rechnet die Elbkoje nur im Flussschlauch – Geschwindigkeiten und Kolke sind dann überschätzt.</div>') : SZ.W < CFG.MNW + 20 ? '<div class="warn">Niedrigwasser: Buhnenfelder und Gleithänge fallen trocken, flache Stellen siehst du als helle Bänke.</div>' : '';
+  $('#hwWarn').innerHTML = SZ.W > CFG.MHW - 40 ? ((TER || DGM) ? '<div class="warn">Hochwasser: Die Elbkoje flutet die Aue nach dem Geländemodell (nur mit Verbindung zum Fluss, Deiche halten) und lässt das Wasser je nach Bewuchs schneller oder langsamer über die Vorländer fließen. Farbfläche „Überflutung“ zeigt die Wassertiefe auf der Aue.</div>' : '<div class="warn">Ab etwa Mittelhochwasser fließt ein Teil des Wassers über die Vorländer. Ohne Geländemodell rechnet die Elbkoje nur im Flussschlauch – Geschwindigkeiten und Kolke sind dann überschätzt.</div>') : SZ.W < CFG.MNW + 20 ? '<div class="warn">Niedrigwasser: Buhnenfelder und Gleithänge fallen trocken, flache Stellen siehst du als helle Bänke.</div>' : '';
 }
 
 /* ================================================================ Panels */
@@ -1015,7 +1014,7 @@ function parUI() {
 }
 function dataInfo() {
   const i = GRID.info || {};
-  $('#dataKV').innerHTML = `<span>Quelle</span><b>${OSM ? OSM.src : '–'}</b><span>Stand</span><b>${OSM && OSM.t ? new Date(OSM.t).toLocaleDateString('de-DE') : '–'}</b><span>Raster</span><b>${GRID.nx} × ${GRID.ny} à ${GRID.cs} m</b><span>Wasserzellen im Netz</span><b>${fmt(i.aktiv, 0)}</b><span>Zuflüsse</span><b>${(i.zufluesse || []).map(z => (z.river === 2 ? 'Mulde' : 'Elbe') + ' (' + z.n + ')').join(', ') || '–'}</b><span>Häfen</span><b>${HARB.map(h => h.name).join(', ') || '–'}</b><span>Buhnen</span><b>${PREP ? PREP.groynes.length : 0}</b><span>Landschaft</span><b>${CFG.landInfo || '–'}</b><span>Gelände/Bewuchs</span><b>${TER ? `${TER.quelle || 'DGM1/DOM1 LSA'}, ${TER.cellsize} m` : 'fehlt (Action „Gelände Dessau“ in der Seekoje)'}</b><span>Buhnenfelder</span><b>${i.buhnenfelder || 0} (davon Buhnenkessel aus der Uferform: ${i.buhnenUfer || 0})</b><span>Gelände/Sohle</span><b>${DGM ? `DGM-W Elbe 2022, ${DGM.cellsize} m, ${DGM.abdeckung_prozent} % abgedeckt` : 'Modell (DGM-W in der Seekoje bauen)'}</b>`;
+  $('#dataKV').innerHTML = `<span>Quelle</span><b>${OSM ? OSM.src : '–'}</b><span>Stand</span><b>${OSM && OSM.t ? new Date(OSM.t).toLocaleDateString('de-DE') : '–'}</b><span>Raster</span><b>${GRID.nx} × ${GRID.ny} à ${GRID.cs} m</b><span>Wasserzellen im Netz</span><b>${fmt(i.aktiv, 0)}</b><span>Zuflüsse</span><b>${(i.zufluesse || []).map(z => (z.river === 2 ? 'Mulde' : 'Elbe') + ' (' + z.n + ')').join(', ') || '–'}</b><span>Häfen</span><b>${HARB.map(h => h.name).join(', ') || '–'}</b><span>Buhnen</span><b>${PREP ? PREP.groynes.length : 0}</b><span>Landschaft</span><b>${CFG.landInfo || '–'}</b><span>Gelände/Bewuchs</span><b>${TER ? `${TER.quelle || 'DGM1/DOM1 LSA'}, ${TER.cellsize} m` : DGM ? 'Gelände aus DGM-W, Bewuchs fehlt (überall Wiese)' : 'fehlt (Action „Gelände Dessau“ in der Seekoje)'}</b><span>Buhnenfelder</span><b>${i.buhnenfelder || 0} (davon Buhnenkessel aus der Uferform: ${i.buhnenUfer || 0})</b><span>Gelände/Sohle</span><b>${DGM ? `DGM-W Elbe 2022, ${DGM.cellsize} m, ${DGM.abdeckung_prozent} % abgedeckt` : 'Modell (DGM-W in der Seekoje bauen)'}</b>`;
 }
 function ebenen() {
   const e = $('#ebene'); e.replaceChildren(el('h4', { textContent: 'Strömung' }));
@@ -1103,14 +1102,13 @@ function setupWorker() {
   startWorker();
   const R = GRID.R; let water = R.water, zbed;
   let ter = {};
+  const gMW = () => { const H = gaugeH({ W: CFG.MW, src: 'szen' }); return Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; }); };
   if (TER && GRID.ter) {    // Gelände + Bewuchs: Überflutung rechnet der Kern (mit Verbindung zum Fluss)
-    const H = gaugeH({ W: CFG.MW, src: 'szen' });
-    ter = { zland: GRID.ter.z.slice(), veg: GRID.ter.veg.slice(), gaugesMW: Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; }) };
+    ter = { zland: GRID.ter.z.slice(), veg: GRID.ter.veg.slice(), gaugesMW: gMW() };
+  } else if (DGM && GRID.zbed) {   // nur DGM-W: Gelände der Aue daraus, Bewuchs unbekannt (überall Wiese)
+    ter = { zland: new Float32Array(GRID.zbed), veg: new Uint8Array(GRID.zbed.length), gaugesMW: gMW() };
   }
-  if (DGM && !TER && GRID.zbed) {   // Wasserfläche = OSM ∪ alles Gelände unter dem höchsten Pegelspiegel (+30 cm Reserve)
-    const H = gaugeH(); setupLevel = Math.max(H.ROSSLAU, H.DESSAU); water = R.water.slice(); zbed = GRID.zbed.slice();
-    for (let k = 0; k < water.length; k++) if (isFinite(zbed[k]) && zbed[k] < setupLevel + 0.3) water[k] = 1;
-  } else if (DGM && TER && GRID.zbed) {
+  if (DGM && GRID.zbed) {
     // Gemessene Sohle (DGM-W) + Landesgelände: Wasserfläche = OSM ∪ Gelände unter dem Mittelwasserspiegel, das ans Wasser
     // grenzt (so kommen die echten Buhnenfelder und Kessel ins Netz); höher liegendes Gelände überflutet der Kern pegelabhängig.
     zbed = GRID.zbed.slice(); water = R.water.slice();
