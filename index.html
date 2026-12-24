@@ -34,8 +34,9 @@ header h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.2px;flex:none}
 .rb{position:absolute;right:10px;z-index:800;display:flex;flex-direction:column;gap:10px;top:10px}
 .rb button{width:56px;height:56px;border-radius:16px;border:0;background:var(--btn);color:var(--btxt);font-size:24px;box-shadow:0 3px 10px #0006;cursor:pointer}
 .rb button.on{background:#ffd76a}
-#fabV{position:absolute;right:10px;z-index:800;top:418px;border:0;border-radius:28px;background:#1f6fb2;color:#fff;font-weight:700;font-size:15px;padding:11px 16px;box-shadow:0 3px 10px #0006;cursor:pointer}#fabV.an{background:#e2683c}
-#fab{position:absolute;right:10px;z-index:800;top:350px;border:0;border-radius:28px;background:var(--green);color:#fff;font-weight:700;font-size:17px;padding:14px 20px;box-shadow:0 3px 10px #0006;cursor:pointer}
+#fabs{position:absolute;right:10px;z-index:800;bottom:300px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 200px)}
+#fabV,#fabS{border:0;border-radius:28px;background:#1f6fb2;color:#fff;font-weight:700;font-size:15px;padding:11px 16px;box-shadow:0 3px 10px #0006;cursor:pointer}#fabV.an,#fabS.an{background:#e2683c}
+#fab{border:0;border-radius:28px;background:var(--green);color:#fff;font-weight:700;font-size:17px;padding:14px 20px;box-shadow:0 3px 10px #0006;cursor:pointer}
 #legend{position:absolute;left:10px;z-index:700;padding:6px 10px;border-radius:10px;background:#0f2338e8;color:var(--txt);font-size:12px;display:none}
 #legend .bar{width:180px;height:10px;border-radius:5px;margin:4px 0}
 #legend .lr{display:flex;justify-content:space-between}
@@ -234,7 +235,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '16';
+const ENGINE_V = '17';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -254,7 +255,7 @@ ui.innerHTML = `
  <button class="card" id="ebtn">Ebenen ▸</button>
  <div class="card" id="ebene"></div>
  <div class="rb"><button id="bZin" title="Vergrößern">+</button><button id="bZout" title="Verkleinern">−</button><button id="bHome" title="Ausschnitt">⌂</button><button id="bGps" title="Mein Standort">📍</button><button id="bMeas" title="Messen">📏</button></div>
- <button id="fab">◎ Kolke</button><button id="fabV">≋ Tempo</button>
+ <div id="fabs"><button id="fabS">▦ Sohle</button><button id="fabV">≋ Tempo</button><button id="fab">◎ Kolke</button></div>
  <div id="legend"></div>`;
 const cv = el('canvas', { id: 'cv' }); map.getContainer().append(cv);
 L.DomEvent.disableClickPropagation(ui); L.DomEvent.disableScrollPropagation(ui);
@@ -778,6 +779,8 @@ const RASTER = {
   aus: { n: 'keine' },
   v: { n: 'Strömungsgeschwindigkeit (m/s)', lo: 0, hi: 1.6, f: k => SPDS ? SPDS[k] : SPD[k], pal: 'flow', fein: true, mitte: 'langsam ◂ ▸ schnell' },
   vrel: { n: 'Schneller / langsamer als im Schnitt (Faktor)', lo: -1.3, hi: 1.3, f: k => SPDS && VMED ? Math.log2(Math.max(0.05, SPDS[k]) / VMED) : NaN, pal: 'tempo', fein: true, mitte: 'langsamer ◂ ▸ schneller', lab: ['× 0,4', '× 2,5'] },
+  sohle: { n: 'Kolke & Sandbänke – Sohlform (m ggü. Umgebung)', lo: -1.5, hi: 1.5, f: k => { const S_ = sohlform(); return S_ ? S_[k] : NaN; }, pal: 'div', mitte: 'Kolk ◂ ▸ Bank', lab: ['tiefer', 'höher'] },
+  flach: { n: 'Flachstellen & Sandbänke (Wassertiefe bis 2 m)', lo: 0, hi: 2, f: k => RES.h[k] > 0 && RES.h[k] < 2 && !(RES.flood && RES.flood[k]) ? RES.h[k] : NaN, pal: 'flach', mitte: 'fast trocken ◂ ▸ 2 m', lab: ['0 m', '2 m'] },
   mix: { n: 'Elbe/Mulde-Mischung (Anteil Mulde)', lo: 0, hi: 1, f: k => RES.mix ? RES.mix[k] : 0, pal: 'mix' },
   h: { n: 'Tiefe – Modell (m)', lo: 0, hi: 6, f: k => RES.h[k], pal: 'depth' },
   th: { n: 'Sohlbelastung (Shields θ/θc)', lo: 0, hi: 3, f: k => RES.theta[k] / P.thetaC, pal: 'heat' },
@@ -792,6 +795,7 @@ function pal(name, x) {   // x 0..1 → [r,g,b,a]
   const ramp = (stops, x) => { const n = stops.length - 1, s = Math.min(n - 1, Math.floor(x * n)), f = x * n - s, a = stops[s], b = stops[s + 1]; return a.map((v, i) => v + (b[i] - v) * f); };
   if (name === 'mix') { const a = hex(FARBE.E), b = hex(FARBE.M); return a.map((v, i) => v + (b[i] - v) * x).concat([215]); }
   if (name === 'tempo') return x < 0.5 ? ramp([[30, 80, 220, 235], [100, 160, 240, 190], [215, 220, 225, 120]], x * 2) : ramp([[215, 220, 225, 120], [250, 170, 80, 200], [230, 40, 30, 240]], (x - 0.5) * 2);
+  if (name === 'flach') return ramp([[255, 236, 160, 240], [240, 200, 110, 200], [200, 170, 110, 120], [120, 150, 170, 40]], x);
   if (name === 'flow') return ramp([[20, 50, 90, 150], [40, 140, 190, 190], [120, 220, 230, 210], [250, 230, 120, 225], [240, 90, 60, 235]], x);
   if (name === 'depth') return ramp([[230, 214, 150, 200], [120, 200, 220, 190], [40, 120, 190, 200], [15, 45, 110, 215]], x);
   if (name === 'flood') return ramp([[200, 40, 60, 210], [240, 150, 60, 200], [240, 220, 110, 185], [120, 200, 230, 170], [60, 110, 200, 160]], x);
@@ -799,6 +803,29 @@ function pal(name, x) {   // x 0..1 → [r,g,b,a]
   if (name === 'heat') return ramp([[30, 60, 90, 120], [90, 160, 120, 190], [240, 210, 90, 215], [235, 80, 50, 235]], x);
   // divergierend: Erosion rot ← 0 → Ablagerung sand
   return x < 0.5 ? ramp([[230, 60, 40, 235], [240, 140, 110, 150], [30, 50, 70, 0]], x * 2) : ramp([[30, 50, 70, 0], [235, 210, 140, 160], [245, 200, 90, 235]], (x - 0.5) * 2);
+}
+// Sohlform: gemessene Sohle (DGM-W) minus ihr Mittel im Umkreis von ~60 m. Negativ = Kolk (tiefer als die Umgebung),
+// positiv = Bank/Rücken. Ohne DGM-W aus der Modelltiefe (tiefer als die Umgebung = Kolk).
+let SOHLF = null, SOHLF_ID = null;
+function sohlform() {
+  if (!RES || !GRID.R) return null;
+  const zb = GRID.zbed, id = (zb ? 'z' : 'h') + GRID.nx + '_' + (zb ? 0 : RES.h);
+  if (SOHLF && SOHLF_ID === id) return SOHLF;
+  const { nx, ny } = GRID, N = nx * ny, W = GRID.R.water, r = Math.max(3, Math.round(60 / GRID.cs));
+  const v = new Float64Array(N), m = new Float64Array(N);
+  for (let k = 0; k < N; k++) { const z = zb ? zb[k] : -RES.h[k]; if (W[k] && isFinite(z) && (zb || RES.h[k] > 0)) { v[k] = z; m[k] = 1; } }
+  // Summen über Integralbilder (Rechteck 2r+1)
+  const I = new Float64Array((nx + 1) * (ny + 1)), C = new Float64Array((nx + 1) * (ny + 1)), w1 = nx + 1;
+  for (let j = 0; j < ny; j++) { let rs = 0, rc = 0; for (let i = 0; i < nx; i++) { const k = j * nx + i; rs += v[k]; rc += m[k]; I[(j + 1) * w1 + i + 1] = I[j * w1 + i + 1] + rs; C[(j + 1) * w1 + i + 1] = C[j * w1 + i + 1] + rc; } }
+  const out = new Float32Array(N).fill(NaN);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i; if (!m[k]) continue;
+    const a = Math.max(0, i - r), b = Math.max(0, j - r), c = Math.min(nx, i + r + 1), d = Math.min(ny, j + r + 1);
+    const n = C[d * w1 + c] - C[b * w1 + c] - C[d * w1 + a] + C[b * w1 + a]; if (n < 8) continue;
+    const sm = I[d * w1 + c] - I[b * w1 + c] - I[d * w1 + a] + I[b * w1 + a];
+    out[k] = v[k] - sm / n;
+  }
+  SOHLF = out; SOHLF_ID = id; return out;
 }
 function drawRaster() {
   if (LY.raster) { map.removeLayer(LY.raster); LY.raster = null; }
@@ -908,7 +935,7 @@ function legend(R) {
   lg.innerHTML = `<div>${R.n}</div><div class="bar" style="background:linear-gradient(90deg,${st.join(',')})"></div><div class="lr"><span>${R.lab ? R.lab[0] : fmt(R.lo, R.lo % 1 ? 1 : 0)}</span><span>${R.mitte ? R.mitte : R.pal === 'div' ? 'Kolk ◂ ▸ Bank' : R.pal === 'veg' ? 'Sträucher · Gebüsch · Wald' : R.pal === 'flood' ? 'früh ◂ ▸ spät' : ''}</span><span>${R.lab ? R.lab[1] : fmt(R.hi, R.hi % 1 ? 1 : 0)}</span></div>`;
   lg.style.display = 'block'; posLegend();
 }
-function posLegend() { const sh = $('#sheet').getBoundingClientRect(); $('#legend').style.bottom = (window.innerHeight - sh.top + 8) + 'px'; }
+function posLegend() { const sh = $('#sheet').getBoundingClientRect(), b = (window.innerHeight - sh.top + 8) + 'px'; $('#legend').style.bottom = b; if ($('#fabs')) $('#fabs').style.bottom = b; }
 
 /* ================================================================ Marker */
 const llOf = (i, j) => GRID.g.ll(i, j);
@@ -1164,7 +1191,7 @@ function ebenen() {
   cb('land', 'Landschaft (Seekoje)', loadLandscape);
   cb('ufer', 'Uferlinie metergenau (DGM-W)', drawShore);
   cb('zahlen', 'Strömung als Zahl (m/s) mit Pfeil', drawZahlen);
-  e.append(el('h4', { textContent: 'Farbfläche' }));
+  e.append(el('h4', { textContent: 'Farbfläche (Sohle: Kolke & Sandbänke, Flachstellen, Tendenz)' }));
   for (const [k, R] of Object.entries(RASTER)) { const l = el('label'), i = el('input', { type: 'radio', name: 'ras', checked: SHOW.raster === k }); i.onchange = () => { SHOW.raster = k; ls.set('show', SHOW); $('#rasterSel').value = k; drawRaster(); }; l.append(i, R.n); e.append(l); }
   e.append(el('h4', { textContent: 'Marker' }));
   cb('hot', 'Kolke & Sandbänke', drawHot); cb('wirb', 'Wirbel', drawWirbel); cb('dry', 'Trockenfallende Bänke & freie Buhnen', drawDry);
@@ -1198,7 +1225,13 @@ $('#fabV').onclick = () => {
   SHOW.raster = n; ls.set('show', SHOW); $('#rasterSel').value = n; drawRaster(); ebenen(); tempoBtn();
   toast(n === 'v' ? 'Farbe zeigt die Strömungsgeschwindigkeit' : n === 'vrel' ? 'Rot = schneller, Blau = langsamer als im Schnitt' : 'Tempo-Farben aus', 2500);
 };
-function tempoBtn() { const b = $('#fabV'); b.classList.toggle('an', SHOW.raster === 'v' || SHOW.raster === 'vrel'); b.textContent = SHOW.raster === 'vrel' ? '≋ ± Tempo' : '≋ Tempo'; }
+// Sohle-Knopf: Sohlform (Kolke/Bänke) → Flachstellen → Tendenz → aus
+$('#fabS').onclick = () => {
+  const n = SHOW.raster === 'sohle' ? 'flach' : SHOW.raster === 'flach' ? 'rate' : SHOW.raster === 'rate' ? 'aus' : 'sohle';
+  SHOW.raster = n; ls.set('show', SHOW); $('#rasterSel').value = n; drawRaster(); ebenen(); tempoBtn();
+  toast(n === 'sohle' ? 'Rot = Kolk (tiefer als die Umgebung), Sand = Bank/Rücken' : n === 'flach' ? 'Flachstellen und Sandbänke bis 2 m Wassertiefe' : n === 'rate' ? 'Tendenz: wo ausgeräumt (rot) und wo Sand abgelagert wird' : 'Sohlen-Farben aus', 2800);
+};
+function tempoBtn() { const sb = $('#fabS'); if (sb) { sb.classList.toggle('an', ['sohle', 'flach', 'rate'].includes(SHOW.raster)); sb.textContent = SHOW.raster === 'flach' ? '▦ Flach' : SHOW.raster === 'rate' ? '▦ Tendenz' : '▦ Sohle'; } const b = $('#fabV'); b.classList.toggle('an', SHOW.raster === 'v' || SHOW.raster === 'vrel'); b.textContent = SHOW.raster === 'vrel' ? '≋ ± Tempo' : '≋ Tempo'; }
 tempoBtn();
 $('#pc').onclick = () => { tab('pegel'); setSheet(''); };
 function setSheet(m) { $('#sheet').className = m; setTimeout(posLegend, 300); }

@@ -595,7 +595,14 @@ function depth(p) {
     let hh = (groyne[k] || weir[k] ? h[k] : base[k]) - bed[k];
     if (zb && elbeH) {
       let H = NaN;
-      if (rv[k] === 2 && S.nearM[k] >= 0 && isFinite(S.mouthCh)) H = elbeH(S.mouthCh) + (p.muldeSlope || 0.0003) * S.sCh[S.nearM[k]] + (p.dWM || 0);
+      if (rv[k] === 2 && S.nearM[k] >= 0 && isFinite(S.mouthCh)) {
+        // Mulde: Rückstau der Elbe (fast waagerecht) oder eigener Spiegel (MW-Spiegel + Anstieg aus dem Muldeabfluss) –
+        // der höhere gilt. Früher wurden beide addiert (Elbe-Hochwasser an der Mündung + Muldegefälle + Muldeanstieg),
+        // das lag bei HHW über 2 m zu hoch und ließ die Mulde über ihre Deiche laufen.
+        const sM = S.sCh[S.nearM[k]], back = elbeH(S.mouthCh) + 0.0001 * sM;
+        const own = (S.HmwM && isFinite(S.HmwM[k]) ? S.HmwM[k] : elbeH(S.mouthCh) - (p.dW || 0) + (p.muldeSlope || 0.0003) * sM) + (p.dWM || 0);
+        H = Math.max(back, own);
+      }
       else if (S.nearE[k] >= 0) H = elbeH(S.sCh[S.nearE[k]]);
       wse[k] = H;
       if (isFinite(zb[k]) && isFinite(H)) hh = H - zb[k] - bed[k];      // gemessene Sohle statt Modell
