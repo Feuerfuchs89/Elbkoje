@@ -234,7 +234,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '7';
+const ENGINE_V = '8';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -283,7 +283,7 @@ function utmZ(lat, lon, lon0) {
   return [500000 + k0 * A * E, k0 * A * N];
 }
 /* ================================================================ DGM-W (Gelände + Sohle, metergenau) */
-let DGM = null;
+let DGM = null, ZRAW = null;
 async function loadDGM() {
   try {
     const m = await fetch(CFG.dgmw, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null); if (!m) return null;
@@ -309,6 +309,7 @@ function zbedFor(R) {     // mittlere Sohl-/Geländehöhe je Rechenzelle
     for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) { const [E, N] = A(i - 0.5 + (a + 0.5) / k, j - 0.5 + (b + 0.5) / k), v = dgmAt(E, N); if (isFinite(v)) { s += v; c++; } }
     if (c) z[j * R.nx + i] = s / c;
   }
+  ZRAW = z.slice();   // ungeglättet: Buhnen und Leitwerke sind nur 1–2 Zellen breit, die Glättung würde sie wegwischen
   return glaetteSohle(z, R);
 }
 // Sohle fürs Rechennetz aufbereiten: kleine Datenlücken aus den Nachbarn füllen, dann im Fluss einmal Median (entfernt
@@ -1130,7 +1131,7 @@ function parUI() {
 }
 function dataInfo() {
   const i = GRID.info || {};
-  $('#dataKV').innerHTML = `<span>Quelle</span><b>${OSM ? OSM.src : '–'}</b><span>Stand</span><b>${OSM && OSM.t ? new Date(OSM.t).toLocaleDateString('de-DE') : '–'}</b><span>Raster</span><b>${GRID.nx} × ${GRID.ny} à ${GRID.cs} m</b><span>Wasserzellen im Netz</span><b>${fmt(i.aktiv, 0)}</b><span>Zuflüsse</span><b>${(i.zufluesse || []).map(z => (z.river === 2 ? 'Mulde' : 'Elbe') + ' (' + z.n + ')').join(', ') || '–'}</b><span>Häfen</span><b>${HARB.map(h => h.name).join(', ') || '–'}</b><span>Buhnen</span><b>${PREP ? PREP.groynes.length : 0}</b><span>Landschaft</span><b>${CFG.landInfo || '–'}</b><span>Gelände/Bewuchs</span><b>${TER ? `${TER.quelle || 'DGM1/DOM1 LSA'}, ${TER.cellsize} m` : DGM ? 'Gelände aus DGM-W, Bewuchs fehlt (überall Wiese)' : 'fehlt (Action „Gelände Dessau“ in der Seekoje)'}</b><span>Buhnenfelder</span><b>${i.buhnenfelder || 0} (davon Buhnenkessel aus der Uferform: ${i.buhnenUfer || 0})</b><span>Gelände/Sohle</span><b>${DGM ? `DGM-W Elbe 2022, ${DGM.cellsize} m, ${DGM.abdeckung_prozent} % abgedeckt` : 'Modell (DGM-W in der Seekoje bauen)'}</b>`;
+  $('#dataKV').innerHTML = `<span>Quelle</span><b>${OSM ? OSM.src : '–'}</b><span>Stand</span><b>${OSM && OSM.t ? new Date(OSM.t).toLocaleDateString('de-DE') : '–'}</b><span>Raster</span><b>${GRID.nx} × ${GRID.ny} à ${GRID.cs} m</b><span>Wasserzellen im Netz</span><b>${fmt(i.aktiv, 0)}</b><span>Zuflüsse</span><b>${(i.zufluesse || []).map(z => (z.river === 2 ? 'Mulde' : 'Elbe') + ' (' + z.n + ')').join(', ') || '–'}</b><span>Häfen</span><b>${HARB.map(h => h.name).join(', ') || '–'}</b><span>Buhnen</span><b>${PREP ? PREP.groynes.length : 0}</b><span>Landschaft</span><b>${CFG.landInfo || '–'}</b><span>Gelände/Bewuchs</span><b>${TER ? `${TER.quelle || 'DGM1/DOM1 LSA'}, ${TER.cellsize} m` : DGM ? 'Gelände aus DGM-W, Bewuchs fehlt (überall Wiese)' : 'fehlt (Action „Gelände Dessau“ in der Seekoje)'}</b><span>Buhnenfelder</span><b>${i.buhnenfelder || 0} (Buhnen aus dem Gelände: ${DGM_BUHNEN}, Kessel aus der Uferform: ${i.buhnenUfer || 0})</b><span>Gelände/Sohle</span><b>${DGM ? `DGM-W Elbe 2022, ${DGM.cellsize} m, ${DGM.abdeckung_prozent} % abgedeckt` : 'Modell (DGM-W in der Seekoje bauen)'}</b>`;
 }
 function ebenen() {
   const e = $('#ebene'); e.replaceChildren(el('h4', { textContent: 'Strömung' }));
@@ -1224,7 +1225,7 @@ let PREP = null;
 function setupWorker() {
   ready = false; busy('Baue Rechennetz …', `${GRID.nx} × ${GRID.ny} Zellen`);
   startWorker();
-  const R = GRID.R; let water = R.water, zbed;
+  const R = GRID.R; let water = R.water, zbed, groyne = R.groyne;
   let ter = {};
   const gMW = () => { const H = gaugeH({ W: CFG.MW, src: 'szen' }); return Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; }); };
   if (TER && GRID.ter) {    // Gelände + Bewuchs: Überflutung rechnet der Kern (mit Verbindung zum Fluss)
@@ -1240,8 +1241,40 @@ function setupWorker() {
     const lvAt = k => { const i = k % nx, j = (k / nx) | 0; let s = 0, w = 0; for (const g of G_) { const d2 = (i - g.i) ** 2 + (j - g.j) ** 2 + 1, ww = 1 / d2; s += g.H * ww; w += ww; } return s / w + 0.05; };   // MW-Spiegel vor Ort
     for (let k = 0; k < water.length; k++) { if (isFinite(zbed[k])) ter.zland[k] = zbed[k]; if (water[k]) Q.push(k); }
     for (let a = 0; a < Q.length; a++) { const k = Q[a], i = k % nx; if (dist[k] >= maxD) continue; for (const q of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (q >= 0 && q < water.length && !water[q] && isFinite(zbed[q]) && zbed[q] < lvAt(q)) { water[q] = 1; dist[q] = dist[k] + 1; Q.push(q); } }
+    groyne = buhnenAusDGM(water, zbed, groyne, nx, R.cs, lvAt);
   }
-  worker.postMessage({ cmd: 'setup', nx: R.nx, ny: R.ny, cs: R.cs, water, groyne: R.groyne, weir: R.weir, cls: R.cls, harbors: HARB, lines: R.lines, inflows: R.inflows, outflows: R.outflows, zbed, ...ter });
+  worker.postMessage({ cmd: 'setup', nx: R.nx, ny: R.ny, cs: R.cs, water, groyne, weir: R.weir, cls: R.cls, harbors: HARB, lines: R.lines, inflows: R.inflows, outflows: R.outflows, zbed, ...ter });
+}
+// Buhnen aus dem gemessenen Gelände: schmale Rücken im Flussbett, die bei Mittelwasser über den Wasserspiegel ragen und am
+// Ufer ansetzen (höchstens ~2 Zellen breit, bis 2500 m²). Sie werden als Buhnen ins Netz gelegt – fallen bei Niedrigwasser
+// trocken, werden bei steigendem Pegel überströmt – und begrenzen die echten Buhnenfelder samt ihrer Walzen.
+let DGM_BUHNEN = 0;
+function buhnenAusDGM(water, zbed, groyne0, nx, cs, lvAt) {
+  if (!ZRAW) return groyne0;
+  const N = water.length, gro = groyne0.slice(), hoch = new Uint8Array(N);
+  for (let k = 0; k < N; k++) if (water[k] && isFinite(ZRAW[k]) && ZRAW[k] > lvAt(k) + 0.1) hoch[k] = 1;
+  const seen = new Uint8Array(N), dist = new Uint8Array(N); let n = 0;
+  for (let k0 = 0; k0 < N; k0++) {
+    if (!hoch[k0] || seen[k0]) continue;
+    const cells = [k0]; seen[k0] = 1; let land = false;
+    for (let a = 0; a < cells.length; a++) {
+      const k = cells[a], i = k % nx;
+      for (const q of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) {
+        if (q < 0 || q >= N) continue;
+        if (!water[q]) land = true; else if (hoch[q] && !seen[q]) { seen[q] = 1; cells.push(q); }
+      }
+    }
+    if (cells.length < 2 || cells.length * cs * cs > 2500 || !land) continue;
+    // Breite: Abstand zum Wasser innerhalb des Rückens (Mehrquellen-Ausbreitung von den Randzellen)
+    const Q = []; for (const k of cells) { const i = k % nx; let rand = false; for (const q of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (q >= 0 && q < N && water[q] && !hoch[q]) rand = true; dist[k] = rand ? 1 : 0; if (rand) Q.push(k); }
+    let mx = 1;
+    for (let a = 0; a < Q.length; a++) { const k = Q[a], i = k % nx; for (const q of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (q >= 0 && q < N && hoch[q] && !dist[q] && seen[q]) { dist[q] = dist[k] + 1; if (dist[q] > mx) mx = dist[q]; Q.push(q); } }
+    if (mx > 2) continue;   // breite Sandbank, keine Buhne
+    for (const k of cells) { gro[k] = 1; zbed[k] = ZRAW[k]; }
+    n++;
+  }
+  DGM_BUHNEN = n;
+  return gro;
 }
 function buildFromOSM() {
   busy('Rastere Gewässer …');

@@ -399,7 +399,7 @@ function buildFields() {
   // Buhnenkessel aus der Uferform: Buchten zwischen den Buhnen, die OSM als Ufer zeichnet. Schließen des Landes
   // (erst um R wachsen, dann um R schrumpfen) füllt die Buchten; was dabei Elbwasser war, ist Kessel.
   const R = Math.max(3, Math.round(64 / cs));
-  const landM = new Uint8Array(N); for (let k = 0; k < N; k++) landM[k] = water[k] ? 0 : 1;
+  const landM = new Uint8Array(N); for (let k = 0; k < N; k++) landM[k] = water[k] && !groyne[k] ? 0 : 1;   // Buhnen zählen als Ufer: die Buchten zwischen ihnen sind die Kessel
   const Ld = nearestSeed(landM, nx, ny), notDil = new Uint8Array(N);
   for (let k = 0; k < N; k++) notDil[k] = Ld.d2[k] > R * R ? 1 : 0;
   const Nd = nearestSeed(notDil, nx, ny), bay = new Uint8Array(N);
