@@ -787,7 +787,7 @@ const RASTER = {
 function pal(name, x) {   // x 0..1 → [r,g,b,a]
   const ramp = (stops, x) => { const n = stops.length - 1, s = Math.min(n - 1, Math.floor(x * n)), f = x * n - s, a = stops[s], b = stops[s + 1]; return a.map((v, i) => v + (b[i] - v) * f); };
   if (name === 'mix') { const a = hex(FARBE.E), b = hex(FARBE.M); return a.map((v, i) => v + (b[i] - v) * x).concat([215]); }
-  if (name === 'tempo') return x < 0.5 ? ramp([[40, 90, 220, 230], [110, 170, 240, 150], [200, 210, 220, 30]], x * 2) : ramp([[200, 210, 220, 30], [250, 170, 90, 160], [235, 50, 40, 235]], (x - 0.5) * 2);
+  if (name === 'tempo') return x < 0.5 ? ramp([[30, 80, 220, 235], [100, 160, 240, 190], [215, 220, 225, 120]], x * 2) : ramp([[215, 220, 225, 120], [250, 170, 80, 200], [230, 40, 30, 240]], (x - 0.5) * 2);
   if (name === 'flow') return ramp([[20, 50, 90, 150], [40, 140, 190, 190], [120, 220, 230, 210], [250, 230, 120, 225], [240, 90, 60, 235]], x);
   if (name === 'depth') return ramp([[230, 214, 150, 200], [120, 200, 220, 190], [40, 120, 190, 200], [15, 45, 110, 215]], x);
   if (name === 'flood') return ramp([[200, 40, 60, 210], [240, 150, 60, 200], [240, 220, 110, 185], [120, 200, 230, 170], [60, 110, 200, 160]], x);
@@ -852,6 +852,8 @@ function drawShore() {
     const [E, N] = A(fi - 0.5, fj - 0.5), z = dgmAt(E, N);
     if (isFinite(z) && z < H) wet[py * w + px_] = 1 + Math.min(254, Math.round((H - z) * 40));
   }
+  // einzelne trockene Pixel mitten im Wasser (Steine, Messpunkte) schließen, sonst wird die Uferlinie zu Sprenkeln
+  for (let py = 1; py < h - 1; py++) for (let px_ = 1; px_ < w - 1; px_++) { const k = py * w + px_; if (wet[k]) continue; const n = (wet[k - 1] ? 1 : 0) + (wet[k + 1] ? 1 : 0) + (wet[k - w] ? 1 : 0) + (wet[k + w] ? 1 : 0); if (n >= 3) wet[k] = Math.max(wet[k - 1], wet[k + 1], wet[k - w], wet[k + w]); }
   const fill = !SHOW.raster || SHOW.raster === 'aus';   // mit Farbfläche nur die Uferlinie, sonst überdeckt die Tiefentönung die Farben
   for (let k = 0; k < w * h; k++) {
     if (!wet[k]) continue; const i = k % w;
