@@ -766,8 +766,14 @@ function eddies(h, u, v, wet, p, excl) {
     const qd = intf.slice(); for (const k of intf) dInt[k] = 0.5 * cs;
     for (let a = 0; a < qd.length; a++) { const k = qd[a]; for (const b of nb4(k)) if (b >= 0 && comp[b] === comp[k] && dInt[b] > dInt[k] + cs) { dInt[b] = dInt[k] + cs; qd.push(b); } }
     let nG = 0, nH = 0;
-    for (const k of c.cells) { inZone[k] = 1; psiSrc[k] = sgn * Math.exp(-dInt[k] / Lc) * cs * cs; if (rv[k] >= 3) nH++; if (S.dGroyne[k] < 3 * cs) nG++; }
-    zones.push({ cells: c.cells, Uint, sgn, Lc, nIntf: intf.length, harbor: nH > c.cells.length * 0.5, groyne: nG > 0 });
+    for (const k of c.cells) { if (rv[k] >= 3) nH++; if (S.dGroyne[k] < 3 * cs) nG++; }
+    const harbor = nH > c.cells.length * 0.5;
+    // Hafenbecken: die Walze sitzt an der Einfahrt, angetrieben von der Scherschicht zum Fluss (Kehrwasser direkt am Strom);
+    // tiefer im Becken ist das Wasser fast still. Daher nur den Bereich bis ~1,2 Einfahrtsbreiten hinter der Einfahrt drehen.
+    const Wm = intf.length * cs, reach = harbor ? clamp(1.2 * Wm, 3 * cs, 180) : 1e9, Lz = harbor ? Math.min(Lc, 0.4 * Wm) : Lc;
+    const cz = [];
+    for (const k of c.cells) { if (dInt[k] > reach) continue; inZone[k] = 1; psiSrc[k] = sgn * Math.exp(-dInt[k] / Lz) * cs * cs; cz.push(k); }
+    if (cz.length >= 4) zones.push({ cells: cz, Uint, sgn, Lc: Lz, nIntf: intf.length, harbor, groyne: nG > 0 });
   }
   // Poisson ∇²ψ = −ω, ψ = 0 außerhalb
   const ue = new Float32Array(N), ve = new Float32Array(N), ex = new Float32Array(N), marks = [];

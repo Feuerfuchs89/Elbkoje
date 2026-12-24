@@ -234,7 +234,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '8';
+const ENGINE_V = '9';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -588,7 +588,7 @@ function onResult(r) {
   busy(false);
   if (r.dz) { PROG = r; kMode = 'prognose'; } else { RES = r; }
   if (r.dz) RES = Object.assign(RES || {}, { h: r.h, u: r.u, v: r.v, wet: r.wet, rate: r.rate, tau: r.tau, theta: r.theta, zone: r.zone, marks: r.marks, stats: r.stats, mix: r.mix, wse: r.wse, flood: r.flood, dry: r.dry, fld: r.fld, fgeo: r.fgeo, psi: r.psi, dryList: r.dryList, hot: RES ? RES.hot : r.hot });
-  buildSpeed(); resetParticles(); drawRaster(); drawDry(); drawHot(); drawWirbel(); fillPanes(); drawShore();
+  buildSpeed(); resetParticles(); drawRaster(); drawDry(); drawHot(); drawWirbel(); fillPanes(); drawShore(); drawZahlen();
   toast(r.dz ? `Prognose fertig (${r.days} Tage)` : `Gerechnet in ${(r.ms / 1000).toFixed(1)} s · ${r.it} Iterationen`);
 }
 
@@ -838,6 +838,26 @@ function drawRasterFein(R) {
   const g = GRID.g, want = SHOW.raster;
   c.toBlob(bl => { if (SHOW.raster !== want) return; if (LY.raster) map.removeLayer(LY.raster); LY.raster = L.imageOverlay(URL.createObjectURL(bl), [[g.S, g.W], [g.N, g.E]], { opacity: 0.85, interactive: false }).addTo(map); });
 }
+// Strömung als Zahl: im Abstand von ~75 Bildpunkten die Geschwindigkeit an genau dieser Stelle (m/s) mit Richtungspfeil
+let numLy = null;
+function drawZahlen() {
+  if (numLy) { map.removeLayer(numLy); numLy = null; }
+  if (!RES || !SHOW.zahlen || map.getZoom() < 14) return;
+  const sz = map.getSize(), r = window.devicePixelRatio || 1, c = el('canvas', { width: sz.x * r, height: sz.y * r }), x = c.getContext('2d');
+  x.scale(r, r); x.font = '600 12px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const step = 75, ll0 = map.containerPointToLatLng({ x: 0, y: 0 }), ll1 = map.containerPointToLatLng({ x: sz.x, y: sz.y });
+  for (let py = step / 2; py < sz.y; py += step) for (let px_ = step / 2; px_ < sz.x; px_ += step) {
+    const ll = map.containerPointToLatLng({ x: px_, y: py }), g = GRID.g.px(ll.lng, ll.lat), fi = g[0] - 0.5, fj = g[1] - 0.5;
+    const k = Math.round(fj) * GRID.nx + Math.round(fi); if (k < 0 || k >= RES.wet.length || !RES.wet[k]) continue;
+    const vv = vel(fi, fj); if (!vv) continue;
+    const s = Math.hypot(vv[0], vv[1]) * GRID.cs, ang = Math.atan2(vv[1], vv[0]);
+    // Pfeil in Bildschirmrichtung (Raster ist nordausgerichtet, j nach unten)
+    x.save(); x.translate(px_, py - 11); x.rotate(ang); x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(-8, 0); x.lineTo(8, 0); x.lineTo(4, -3.5); x.moveTo(8, 0); x.lineTo(4, 3.5); x.stroke(); x.restore();
+    const t = s.toFixed(2).replace('.', ','); x.lineWidth = 3; x.strokeStyle = 'rgba(0,20,40,0.85)'; x.strokeText(t, px_, py + 5); x.fillStyle = '#fff'; x.fillText(t, px_, py + 5);
+  }
+  numLy = L.imageOverlay(c.toDataURL(), [[ll1.lat, ll0.lng], [ll0.lat, ll1.lng]], { interactive: false }).addTo(map);
+}
+map.on('moveend', () => { if (SHOW.zahlen) drawZahlen(); });
 let shoreLy = null;
 function drawShore() {
   if (shoreLy) { map.removeLayer(shoreLy); shoreLy = null; }
@@ -960,14 +980,16 @@ function drawBauwerke(D) {
 const himm = d => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
 function cellAt(ll) { const g = GRID.g, [a, b] = g.px(ll.lng, ll.lat), i = Math.floor(a), j = Math.floor(b); if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.ny) return -1; return j * GRID.nx + i; }
 const VEGN = ['Wiese/Acker', 'Sträucher/Röhricht', 'Gebüsch', 'Wald/Bäume'];
-function cellText(k) {
+function cellText(k, pt) {
   if (k >= 0 && RES && RES.dry && RES.dry[k]) return RES.dry[k] === 3 ? 'Buhne liegt bei diesem Pegel frei' : RES.dry[k] === 2 ? 'Buhnenfeld fällt hier trocken (Sand/Schlick)' : 'Sandbank / Uferstreifen fällt hier trocken';
   if (k < 0 || !RES || !RES.wet[k]) {
     if (k >= 0 && GRID.ter && isFinite(GRID.ter.z[k])) { const nd = NEED ? NEED[k] : NaN; return `Gelände ${fmt(GRID.ter.z[k], 2)} m NHN · Bewuchs: ${VEGN[GRID.ter.veg[k]]}<br>${isFinite(nd) && nd < 7 ? `überflutet ab Pegel Dessau ≈ ${fmt(CFG.MW + nd * 100, 0)} cm` : 'auch bei HHW 2013 nicht mit dem Fluss verbunden (Deich/Hochlage)'}`; }
     return 'kein berechnetes Wasser';
   }
   if (RES.flood && RES.flood[k]) { const s = Math.hypot(RES.u[k], RES.v[k]); return `<b>überflutete Aue</b> · Wassertiefe ${fmt(RES.h[k], 2)} m · Strömung ${fmt(s, 2)} m/s nach ${himm(Math.atan2(RES.u[k], RES.v[k]) * 180 / Math.PI)}<br>Bewuchs: ${VEGN[GRID.ter.veg[k]]} (Manning n ${fmt([P.nWiese, P.nStrauch, P.nGebuesch, P.nWald][GRID.ter.veg[k]], 3)}) · Gelände ${fmt(GRID.ter.z[k], 2)} m NHN`; }
-  const u = RES.u[k], v = RES.v[k], s = Math.hypot(u, v), h = RES.h[k], dir = Math.atan2(u, v) * 180 / Math.PI, Fr = s / Math.sqrt(9.81 * Math.max(h, 0.05));
+  let u = RES.u[k], v = RES.v[k];
+  if (pt) { const vv = vel(pt[0], pt[1]); if (vv) { u = vv[0] * GRID.cs; v = -vv[1] * GRID.cs; } }   // genau am getippten Punkt (inkl. Buhnen-/Hafenwalze)
+  const s = Math.hypot(u, v), h = RES.h[k], dir = Math.atan2(u, v) * 180 / Math.PI, Fr = s / Math.sqrt(9.81 * Math.max(h, 0.05));
   const th = RES.theta[k] / P.thetaC;
   const tq = DGM && GRID.zbed && isFinite(GRID.zbed[k]) ? 'gemessen' : 'Modell';
   return `Tiefe (${tq}) ${fmt(h, 1)} m${RES.wse && isFinite(RES.wse[k]) ? ` · Wasserspiegel ${fmt(RES.wse[k], 2)} m NHN` : ''} · Strömung ${fmt(s, 2)} m/s (${fmt(s * 3.6, 1)} km/h) nach ${himm(dir)}<br>Froude ${fmt(Fr, 2)} · Sohle ${th < 1 ? 'in Ruhe' : th < 2 ? 'Sand wandert' : 'stark belastet'} (θ/θc ${fmt(th, 1)})<br>Tendenz ${fmt(RES.rate[k] * 100, 1)} cm/Tag${RES.fld && RES.fld[k] ? ` · <b>${['', 'Buhnenfeld (Hauptwalze)', 'Buhnenfeld (Nebenwalze)', 'Mischungsschicht an der Buhnenkopflinie'][RES.fld[k]]}</b>` : RES.zone[k] ? ' · <b>Kehrwasser</b>' : ''}${RES.mix ? `<br>Wasser: ${fmt((1 - RES.mix[k]) * 100, 0)} % Elbe · ${fmt(RES.mix[k] * 100, 0)} % Mulde` : ''}${PROG ? `<br>Prognose ${PROG.days} T: ${fmt(PROG.dz[k] * 100, 0)} cm` : ''}`;
@@ -983,7 +1005,7 @@ map.on('click', e => {
     return;
   }
   if (!RES) return;
-  L.popup().setLatLng(e.latlng).setContent(cellText(cellAt(e.latlng))).openOn(map);
+  const g = GRID.g.px(e.latlng.lng, e.latlng.lat); L.popup().setLatLng(e.latlng).setContent(cellText(cellAt(e.latlng), [g[0] - 0.5, g[1] - 0.5])).openOn(map);
 });
 
 /* ================================================================ Pegel */
@@ -1139,6 +1161,7 @@ function ebenen() {
   cb('part', 'Partikel', () => { clearCv(); });
   cb('land', 'Landschaft (Seekoje)', loadLandscape);
   cb('ufer', 'Uferlinie metergenau (DGM-W)', drawShore);
+  cb('zahlen', 'Strömung als Zahl (m/s) mit Pfeil', drawZahlen);
   e.append(el('h4', { textContent: 'Farbfläche' }));
   for (const [k, R] of Object.entries(RASTER)) { const l = el('label'), i = el('input', { type: 'radio', name: 'ras', checked: SHOW.raster === k }); i.onchange = () => { SHOW.raster = k; ls.set('show', SHOW); $('#rasterSel').value = k; drawRaster(); }; l.append(i, R.n); e.append(l); }
   e.append(el('h4', { textContent: 'Marker' }));
