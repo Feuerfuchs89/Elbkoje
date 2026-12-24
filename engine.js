@@ -473,6 +473,19 @@ function buildFloodNeed(gMW) {
   // Durchlässe durch Deiche haben in Wirklichkeit Siele/Schieber, Brücken fehlen im DGM)
   const eRaw = new Float32Array(N), ny_ = S.ny;
   for (let k = 0; k < N; k++) { const z = zland[k]; eRaw[k] = water[k] && active[k] ? -10 : isFinite(z) && isFinite(Hmw[k]) ? z - Hmw[k] : (water[k] ? -10 : 99); }
+  // Gebietsrand: jenseits des Rechengebiets kennt das Modell weder Gelände noch Deiche. Über den Randstreifen dürfte das
+  // Hochwasser sonst hinter die Deiche laufen (der Deichring endet ja erst außerhalb). Daher ist der Rand an Land zu –
+  // offen bleibt er nur im Vorland bis 1,5 km neben der Stelle, an der der Fluss das Gebiet verlässt bzw. betritt.
+  {
+    const fr = [], isFr = (i, j) => i < 2 || j < 2 || i >= nx - 2 || j >= ny_ - 2;
+    for (let j = 0; j < ny_; j++) for (let i = 0; i < nx; i++) { if (!isFr(i, j)) continue; const k = j * nx + i; if (water[k] && active[k]) fr.push(i, j); }
+    const R2 = (1500 / S.cs) ** 2;
+    for (let j = 0; j < ny_; j++) for (let i = 0; i < nx; i++) {
+      if (!isFr(i, j)) continue; const k = j * nx + i; if (eRaw[k] <= -10) continue;
+      let near = false; for (let a = 0; a < fr.length; a += 2) if ((fr[a] - i) ** 2 + (fr[a + 1] - j) ** 2 < R2) { near = true; break; }
+      if (!near) eRaw[k] = 99;
+    }
+  }
   const eEff = new Float32Array(N);
   for (let j = 0; j < ny_; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i; if (eRaw[k] <= -10) { eEff[k] = -10; continue; }

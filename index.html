@@ -234,7 +234,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '11';
+const ENGINE_V = '13';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -1311,7 +1311,9 @@ function deicheSchliessen(zland, water, R) {
     // (Scharten, Rasterung) → ganz schließen auf HHW + Freibord. Niedrige Sommerdeiche und Bahn-/Straßendämme behalten
     // ihre Höhe, nur Rasterlücken werden mit der Krone der Nachbarschaft gefüllt (Brücken sind eigene Wege und bleiben offen).
     const cr = S_.map(q => q[2] - q[3]).filter(isFinite).sort((p, q) => p - q), p80 = cr.length ? cr[Math.floor(cr.length * 0.8)] : -9;
-    const haupt = deich && p80 >= -1.0, kroneWeg = cr.length ? cr[Math.floor(cr.length * 0.8)] : -9;
+    // Dämme (embankment) zählen ebenfalls als Hochwasserschutz, wenn sie fast bis HHW reichen und länger als 200 m sind –
+    // viele Elbdeiche sind in OSM nur als Damm erfasst
+    const lang = S_.length * 0.5 * GRID.cs >= 200, haupt = (deich && p80 >= -1.0) || (!deich && lang && p80 >= -0.6), kroneWeg = cr.length ? cr[Math.floor(cr.length * 0.8)] : -9;
     for (const [fi, fj, crest, hw] of S_) {
       const ziel = haupt ? Math.max(crest, hw + kroneWeg, hw + (wand ? 0.5 : 0.8)) : crest;
       if (!isFinite(ziel)) continue;
