@@ -18,6 +18,7 @@ header{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:
 header h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.2px;flex:none}
 #gew{flex:1;min-width:0;max-width:340px;height:40px;border-radius:20px;border:1px solid #ffffff55;background:#ffffff1f;color:#fff;font-size:16px;font-weight:600;padding:0 14px}
 #gew option{color:#000}
+#bFein{height:40px;border-radius:20px;border:1px solid #ffffff55;background:#ffffff1f;color:#fff;font-size:15px;font-weight:700;padding:0 14px;cursor:pointer;white-space:nowrap}#bFein.an{background:#e2683c;border-color:#e2683c}
 #map{position:fixed;top:56px;left:0;right:0;bottom:0;background:#1b2229}
 .leaflet-tile-pane{filter:brightness(.52) saturate(.35) contrast(1.05)}
 .leaflet-container{background:#1b2229}
@@ -93,6 +94,7 @@ canvas.spark{width:100%;height:90px;background:#0b1a29;border-radius:10px}
 <header>
  <div class="logo"></div><h1>Elbkoje</h1>
  <select id="gew" aria-label="Gewässer"></select>
+ <button id="bFein" title="Den sichtbaren Ausschnitt mit 2-m-Raster rechnen">🔍 Fein 2 m</button>
 </header>
 <div id="map"></div>
 <div id="toast"></div>
@@ -235,7 +237,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '20';
+const ENGINE_V = '21';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -265,7 +267,7 @@ LY.land = null;
 
 /* ================================================================ Geometrie Raster ↔ Länge/Breite */
 function makeGrid(cs) {
-  const [W, S_, E, N] = CFG.bbox, phi = (S_ + N) / 2 * Math.PI / 180;
+  const [W, S_, E, N] = FEIN ? FEIN.bbox : CFG.bbox, phi = (S_ + N) / 2 * Math.PI / 180;
   const mLat = 111132.92 - 559.82 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi), mLon = 111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi);
   const nx = Math.round((E - W) * mLon / cs), ny = Math.round((N - S_) * mLat / cs);
   return { cs, nx, ny, W, N, mLat, mLon, E: W + nx * cs / mLon, S: N - ny * cs / mLat,
@@ -285,6 +287,8 @@ function utmZ(lat, lon, lon0) {
 }
 /* ================================================================ DGM-W (Gelände + Sohle, metergenau) */
 let DGM = null, ZRAW = null, ZKRONE = null;
+// Fein-Ausschnitt: kleines Gebiet mit 2-m-Raster. Wasserspiegel und Abfluss kommen aus dem Gesamtmodell (GROB)
+let FEIN = null, GROB = null;
 async function loadDGM() {
   try {
     const m = await fetch(CFG.dgmw, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null); if (!m) return null;
@@ -368,6 +372,24 @@ function terrainFor(R) {
     if (t.veg) vg[j * R.nx + i] = vcls(t.veg[Math.round(fy) * t.ncols + Math.round(fx)]);
   }
   return { z, veg: vg };
+}
+// Pegel als Stützstellen des Wasserspiegels fürs Rechennetz. Im Fein-Ausschnitt liegen die echten Pegel außerhalb –
+// dann dienen Zu- und Abflussrand mit dem Wasserspiegel aus dem Gesamtmodell als Pegel (verschoben um die Pegeländerung)
+function gaugeList(sz) {
+  const s = sz || SZ;
+  if (FEIN && GROB && GRID) {
+    const R = GRID.R, d = (s.W - GROB.W) / 100, pts = R.inflows.filter(f => f.river === 1).concat(R.outflows);
+    const out = [];
+    for (const p of pts) {
+      const ll = GRID.g.ll(p.i, p.j), g = GROB.g.px(ll[1], ll[0]), i0 = Math.floor(g[0]), j0 = Math.floor(g[1]);
+      let H = NaN;
+      for (let r = 0; r < 12 && !isFinite(H); r++) for (let b = -r; b <= r && !isFinite(H); b++) for (let a = -r; a <= r; a++) { const ii = i0 + a, jj = j0 + b; if (ii < 0 || jj < 0 || ii >= GROB.nx || jj >= GROB.ny) continue; const v = GROB.wse[jj * GROB.nx + ii]; if (isFinite(v) && !GROB.flood[jj * GROB.nx + ii]) { H = v; break; } }
+      if (isFinite(H)) out.push({ i: p.i, j: p.j, H: H + d });
+    }
+    if (out.length) return out;
+  }
+  const H = gaugeH(s);
+  return Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; });
 }
 function gaugeH(sz) {     // Wasserspiegel an den Pegeln (m NHN)
   const s = sz || SZ, live = s.src === 'live' && LIVE.ROSSLAU && LIVE.ROSSLAU.W;
@@ -557,7 +579,7 @@ function rasterize(D, cs) {
     for (let a = 1; a < ch.length; a++) {
       const A = inside(ch[a - 1]), B = inside(ch[a]);
       if (!A && B) inflows.push(Object.assign({ river: rv }, edgePt(ch[a - 1], ch[a])));
-      if (A && !B && rv === 1) outflows.push(edgePt(ch[a - 1], ch[a]));
+      if (A && !B && (rv === 1 || (FEIN && !D.rivers[1].some(c => c.some(inside))))) outflows.push(edgePt(ch[a - 1], ch[a]));
     }
   }
   return { g, nx, ny, cs, water, groyne, weir, cls, lines, inflows, outflows };
@@ -584,7 +606,9 @@ function startWorker() {
 function params(sz) {
   const s = sz || SZ;
   const o = Object.assign({}, P, { dW: (s.W - CFG.MW) / 100, dWM: (s.WM || 0) / 100, QE: s.QE, QM: s.QM, harbors: undefined });
-  if ((DGM || TER) && GRID) { const H = gaugeH(s); o.gauges = Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; }); }
+  if ((DGM || TER) && GRID) o.gauges = gaugeList(s);
+  // Fein-Ausschnitt unterhalb der Muldemündung ohne eigenen Muldezufluss: durch die Elbe fließt Elbe + Mulde
+  if (FEIN && GRID && GRID.R && !GRID.R.inflows.some(f => f.river === 2) && FEIN.bbox[2] < 12.236) o.QE = (s.QE || 0) + (s.QM || 0);
   return o;
 }
 let setupLevel = null;
@@ -595,7 +619,7 @@ function compute() {
 }
 function onResult(r) {
   busy(false);
-  if (r.dz) { PROG = r; kMode = 'prognose'; } else { RES = r; }
+  if (r.dz) { PROG = r; kMode = 'prognose'; } else { RES = r; if (!FEIN && r.wse) GROB = { g: GRID.g, nx: GRID.nx, ny: GRID.ny, wse: r.wse, flood: r.flood || new Uint8Array(GRID.nx * GRID.ny), W: SZ.W }; }
   if (r.dz) RES = Object.assign(RES || {}, { h: r.h, u: r.u, v: r.v, wet: r.wet, rate: r.rate, tau: r.tau, theta: r.theta, zone: r.zone, marks: r.marks, stats: r.stats, mix: r.mix, wse: r.wse, flood: r.flood, dry: r.dry, fld: r.fld, fgeo: r.fgeo, psi: r.psi, dryList: r.dryList, hot: RES ? RES.hot : r.hot });
   buildSpeed(); resetParticles(); drawRaster(); drawDry(); drawHot(); drawWirbel(); fillPanes(); drawShore(); drawZahlen();
   toast(r.dz ? `Prognose fertig (${r.days} Tage)` : `Gerechnet in ${(r.ms / 1000).toFixed(1)} s · ${r.it} Iterationen`);
@@ -1305,6 +1329,20 @@ $('#parReset').onclick = () => { P = Object.assign({}, PDEF); ls.set('par', P); 
 
 /* ================================================================ Ziele (Gewässer-Auswahl) */
 ZIELE.forEach(z => $('#gew').append(el('option', { value: z.id, textContent: z.name })));
+// Fein-Ausschnitt: sichtbaren Kartenausschnitt (höchstens ~2,4 × 1,8 km) mit 2-m-Raster rechnen. Braucht ein Ergebnis
+// des Gesamtmodells für Wasserspiegel und Abfluss am Rand.
+$('#bFein').onclick = () => {
+  if (FEIN) { FEIN = null; $('#bFein').classList.remove('an'); $('#bFein').textContent = '🔍 Fein 2 m'; SOHLF = null; RES = null; drawRaster(); drawDry(); drawShore(); drawHot(); drawWirbel(); clearCv(); buildFromOSM(); toast('Zurück zum Gesamtmodell', 2500); return; }
+  if (!GROB) return toast('Erst das Gesamtmodell rechnen lassen – daraus kommen Wasserspiegel und Abfluss am Rand.', 5000);
+  const b = map.getBounds(), c = b.getCenter(), mLat = 111200, mLon = 111320 * Math.cos(c.lat * Math.PI / 180);
+  let hw = Math.min((b.getEast() - b.getWest()) / 2, 1200 / mLon), hh = Math.min((b.getNorth() - b.getSouth()) / 2, 900 / mLat);
+  hw = Math.max(hw, 250 / mLon); hh = Math.max(hh, 200 / mLat);
+  const bb = [Math.max(CFG.bbox[0], c.lng - hw), Math.max(CFG.bbox[1], c.lat - hh), Math.min(CFG.bbox[2], c.lng + hw), Math.min(CFG.bbox[3], c.lat + hh)];
+  FEIN = { bbox: bb, cs: DGM ? Math.max(2, DGM.cellsize) : 3 };
+  $('#bFein').classList.add('an'); $('#bFein').textContent = '◀ Gesamt';
+  SOHLF = null; RES = null; drawRaster(); drawDry(); drawShore(); drawHot(); drawWirbel(); clearCv(); buildFromOSM();
+  toast(`Fein-Ausschnitt ${Math.round(2 * hw * mLon)} × ${Math.round(2 * hh * mLat)} m mit ${FEIN.cs}-m-Raster – Wasserspiegel und Abfluss am Rand aus dem Gesamtmodell`, 6000);
+};
 $('#gew').onchange = e => { goZiel(e.target.value); ls.set('ziel', e.target.value); };
 function goZiel(id) {
   const z = ZIELE.find(q => q.id === id) || ZIELE[0];
@@ -1325,7 +1363,7 @@ function setupWorker() {
   startWorker();
   const R = GRID.R; let water = R.water, zbed, groyne = R.groyne;
   let ter = {};
-  const gMW = () => { const H = gaugeH({ W: CFG.MW, src: 'szen' }); return Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; }); };
+  const gMW = () => gaugeList({ W: CFG.MW, src: 'szen' });
   if (TER && GRID.ter) {    // Gelände + Bewuchs: Überflutung rechnet der Kern (mit Verbindung zum Fluss)
     ter = { zland: GRID.ter.z.slice(), veg: GRID.ter.veg.slice(), gaugesMW: gMW() };
   } else if (DGM && GRID.zbed) {   // nur DGM-W: Gelände der Aue daraus, Bewuchs unbekannt (überall Wiese)
@@ -1362,8 +1400,7 @@ function setupWorker() {
 let DEICHE_N = 0, DEICHE_HAUPT = 0, ZL0 = null, WAT1 = null, HHWF = null;   // Gelände vor dem Deichschluss, Wasser danach, HHW-Spiegel aus dem Kern
 function deicheSchliessen(zland, water, R) {
   if (!OSM || !OSM.elements) return;
-  const nx = R.nx, ny = R.ny, H = gaugeH({ W: CFG.HHW || 746, src: 'szen' });
-  const G_ = Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; });
+  const nx = R.nx, ny = R.ny, G_ = gaugeList({ W: CFG.HHW || 746, src: 'szen' });
   const hhwIdw = (i, j) => { let s = 0, w = 0; for (const g of G_) { const ww = 1 / ((i - g.i) ** 2 + (j - g.j) ** 2 + 1); s += g.H * ww; w += ww; } return s / w; };
   // 2. Durchgang: HHW-Spiegel vom Rechenkern (Elbe nach Kilometrierung, Mulde mit eigenem Spiegel) – sonst Näherung
   const hhw = (i, j) => { const ii = Math.max(0, Math.min(nx - 1, Math.round(i))), jj = Math.max(0, Math.min(ny - 1, Math.round(j))), v = HHWF ? HHWF[jj * nx + ii] : NaN; return isFinite(v) ? Math.max(v, hhwIdw(i, j) - 0.3) : hhwIdw(i, j); };
@@ -1534,7 +1571,7 @@ function buildFromOSM() {
   setTimeout(() => {
     try {
       PREP = prepare(OSM);
-      const cs = P.cs || 6; $('#csSel').value = cs;
+      const cs = FEIN ? FEIN.cs : (P.cs || 6); if (!FEIN) $('#csSel').value = cs;
       const R = rasterize(PREP, cs);
       GRID = { nx: R.nx, ny: R.ny, cs, g: R.g, R };
       if (DGM) { busy('Lege DGM-W-Sohle auf das Netz …'); GRID.zbed = zbedFor(R); }
