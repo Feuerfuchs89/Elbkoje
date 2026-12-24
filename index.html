@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elbkoje · Strömung Dessau</title>
+<meta name="theme-color" content="#1d4a66">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--elbe:#5fd4f5;--mulde:#d9a75f;--bg:#0d1d2c;--sheet:#0f2338;--line:#21405a;--pill:#24557a;--txt:#e8f1f6;--mut:#9fb6c6;--btn:#eef2f4;--btxt:#163044;--acc:#5fd4f5;--ok:#7fd18b;--bad:#ff8a7a;--sand:#e8c66a;--kolk:#ff6a4d;--green:#4f8a2c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+header{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:center;gap:10px;padding:0 12px;padding-top:env(safe-area-inset-top);background:linear-gradient(90deg,#1d4a66,#2b6f86);z-index:1000;box-shadow:0 2px 8px #0006}
+.logo{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9ff3d4,#2fae8e 55%,#1d6f63);box-shadow:0 0 0 2px #ffffff22;flex:none}
+header h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.2px;flex:none}
+#gew{flex:1;min-width:0;max-width:340px;height:40px;border-radius:20px;border:1px solid #ffffff55;background:#ffffff1f;color:#fff;font-size:16px;font-weight:600;padding:0 14px}
+#gew option{color:#000}
+#map{position:fixed;top:56px;left:0;right:0;bottom:0;background:#1b2229}
+.leaflet-tile-pane{filter:brightness(.52) saturate(.35) contrast(1.05)}
+.leaflet-container{background:#1b2229}
+#cv{position:absolute;inset:0;pointer-events:none;z-index:450}
+.card{position:absolute;z-index:800;background:#eef2f4f2;color:var(--btxt);border-radius:22px;box-shadow:0 3px 12px #0006}
+#pc{top:10px;left:10px;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;cursor:pointer;max-width:calc(100% - 90px)}
+#pc .dial{width:46px;height:46px;border-radius:50%;border:2px solid #b9c7d1;background:#fff;display:grid;place-items:center;font-size:22px;flex:none}
+#pc b{font-size:19px;display:block;white-space:nowrap}
+#pc small{color:#4c6475;white-space:nowrap}
+#ebtn{top:80px;left:10px;padding:9px 16px;font-weight:600;cursor:pointer;border:0;font-size:16px}
+#ebene{top:126px;left:10px;padding:10px 14px;display:none;max-height:60vh;overflow:auto;font-size:14px;min-width:220px}
+#ebene label{display:flex;gap:8px;align-items:center;padding:4px 0}
+#ebene h4{margin:8px 0 2px;font-size:12px;text-transform:uppercase;color:#56707f;letter-spacing:.5px}
+.rb{position:absolute;right:10px;z-index:800;display:flex;flex-direction:column;gap:10px;top:10px}
+.rb button{width:56px;height:56px;border-radius:16px;border:0;background:var(--btn);color:var(--btxt);font-size:24px;box-shadow:0 3px 10px #0006;cursor:pointer}
+.rb button.on{background:#ffd76a}
+#fab{position:absolute;right:10px;z-index:800;top:350px;border:0;border-radius:28px;background:var(--green);color:#fff;font-weight:700;font-size:17px;padding:14px 20px;box-shadow:0 3px 10px #0006;cursor:pointer}
+#legend{position:absolute;left:10px;z-index:700;padding:6px 10px;border-radius:10px;background:#0f2338e8;color:var(--txt);font-size:12px;display:none}
+#legend .bar{width:180px;height:10px;border-radius:5px;margin:4px 0}
+#legend .lr{display:flex;justify-content:space-between}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--sheet);border-top:1px solid var(--line);height:34vh;transition:height .25s;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+#sheet.gross{height:72vh}#sheet.zu{height:118px}
+#grip{display:flex;justify-content:center;align-items:center;gap:28px;padding:6px;color:var(--mut);font-size:15px;user-select:none}
+#grip span{cursor:pointer;padding:2px 8px}
+#grip i{width:120px;height:6px;border-radius:3px;background:#2d5675;display:block;cursor:pointer}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 10px 8px;scrollbar-width:none;flex:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:none;border:0;background:none;color:#b7cad6;font-size:16px;font-weight:600;padding:10px 16px;border-radius:24px;cursor:pointer}
+#tabs button.on{background:var(--pill);color:#fff}
+#panes{flex:1;overflow:auto;padding:0 16px 16px}
+.pane{display:none}.pane.on{display:block}
+.pane h2{font-size:21px;margin:6px 0 10px}
+.pane h3{font-size:15px;margin:14px 0 6px;color:var(--acc)}
+.mut{color:var(--mut);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.btn{border:0;border-radius:12px;background:#24557a;color:#fff;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer}
+.btn.alt{background:#1a3850;color:#cfe3ee}.btn.go{background:var(--green)}
+.btn:disabled{opacity:.5}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:14px}
+.kv b{color:#fff;font-weight:600}
+.item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:12px;background:#132c44;margin:6px 0;cursor:pointer}
+.item:hover{background:#18364f}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;margin-top:3px}
+.item b{display:block}
+input[type=range]{width:100%}
+.fld{display:grid;grid-template-columns:1fr 92px;gap:6px 10px;align-items:center;font-size:14px;margin:4px 0}
+.fld input[type=color]{height:36px;padding:2px}
+.fld input,.fld select{width:100%;background:#0b1a29;color:#fff;border:1px solid #2a4a63;border-radius:8px;padding:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:5px 4px;border-bottom:1px solid #1d3a52;text-align:left}
+th{color:var(--mut);font-weight:500;font-size:12px}
+.lvl{height:8px;border-radius:4px;background:linear-gradient(90deg,#e8c66a,#7fd18b 30%,#5fd4f5 60%,#ff6a4d);position:relative;margin-top:4px}
+.lvl i{position:absolute;top:-4px;width:3px;height:16px;background:#fff;border-radius:2px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:44%;z-index:2000;background:#0f2338f0;border:1px solid var(--line);padding:8px 14px;border-radius:12px;font-size:14px;display:none;max-width:90vw}
+#busy{position:fixed;inset:56px 0 0 0;z-index:1500;background:#0d1d2cc8;display:none;place-items:center;text-align:center;padding:20px}
+#busy .box{background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:18px 22px;max-width:360px}
+.spin{width:36px;height:36px;border:4px solid #2a4a63;border-top-color:var(--acc);border-radius:50%;margin:0 auto 10px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.wb{font-size:26px;line-height:26px;color:#9fe8ff;text-shadow:0 0 4px #000;animation:sp 3s linear infinite;display:inline-block}
+.wb.ccw{animation-direction:reverse}
+.leaflet-popup-content-wrapper{background:#0f2338;color:var(--txt);border-radius:12px}
+.leaflet-popup-tip{background:#0f2338}
+.leaflet-popup-content{margin:10px 12px;font-size:13px}
+.leaflet-tooltip.nm{background:#0f2338cc;color:#dbe9f1;border:0;box-shadow:none;font-weight:600}
+.leaflet-tooltip.nm:before{display:none}
+.warn{background:#3a2a12;border:1px solid #6b4d1c;color:#f3d9a4;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+canvas.spark{width:100%;height:90px;background:#0b1a29;border-radius:10px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo"></div><h1>Elbkoje</h1>
+ <select id="gew" aria-label="Gewässer"></select>
+</header>
+<div id="map"></div>
+<div id="toast"></div>
+<div id="busy"><div class="box"><div class="spin"></div><div id="busyT">Lade …</div><div class="mut" id="busyS"></div></div></div>
+
+<section id="sheet">
+ <div id="grip"><span id="gK">▲ klein</span><i id="gI"></i><span id="gG">▼ groß</span></div>
+ <nav id="tabs"></nav>
+ <div id="panes">
+  <div class="pane" data-t="uebersicht">
+   <h2>Elbe &amp; Mulde bei Dessau</h2>
+   <div id="sumWarn"></div>
+   <div class="kv" id="sumKV"></div>
+   <h3>Stärkste Kolke (Tendenz)</h3><div id="sumK"></div>
+   <h3>Sandbänke / Ablagerung</h3><div id="sumB"></div>
+   <div id="sumHW"></div>
+   <h3>Wirbel &amp; Kehrwasser</h3><div id="sumW"></div>
+   <p class="mut">Modell – keine Peilung, keine Navigationshilfe. Tippe auf das Wasser für Werte an dieser Stelle.</p>
+  </div>
+  <div class="pane" data-t="stroemung">
+   <h2>Wie fließt das Wasser?</h2>
+   <p class="mut">Die Partikel folgen der berechneten Strömung (Zeitraffer). Hell und schnell = Stromstrich, ruhig und kreisend = Kehrwasser in Häfen und Buhnenfeldern.</p>
+   <div class="fld"><span>Farbfläche</span><select id="rasterSel"></select></div>
+   <div class="fld"><span>Partikel</span><input id="pN" type="range" min="0" max="6000" step="250" value="2500"></div>
+   <div class="fld"><span>Zeitraffer</span><input id="pS" type="range" min="10" max="240" step="10" value="80"></div>
+   <div class="kv" id="flowKV"></div>
+   <h3>Was die Rechnung macht</h3>
+   <p class="mut">Abfluss Q verteilt sich nach der Manning-Formel auf den Querschnitt: tiefe Rinnen führen mehr Wasser (Leitfähigkeit h<sup>5/3</sup>/n). Die Masse bleibt exakt erhalten – unterhalb der Muldemündung fließt Elbe + Mulde. Buhnen sperren, bis der Pegel ihre Krone überströmt.</p>
+  </div>
+  <div class="pane" data-t="kolke">
+   <h2>Kolke &amp; Sandbänke</h2>
+   <div class="row"><button class="btn" id="kmT">Tendenz jetzt</button><button class="btn alt" id="kmP">Prognose</button></div>
+   <p class="mut" id="kNote">Rot = Sohle wird ausgeräumt (Kolk), Sand = Ablagerung (Bank). Werte in cm pro Tag bei diesem Pegel und Abfluss.</p>
+   <h3>Kolke</h3><div id="kL"></div>
+   <h3>Sandbänke &amp; Verlandung</h3><div id="bL"></div>
+   <h3>Bei diesem Pegel trocken</h3><p class="mut" id="dNote">Freiliegende Sandbänke, trockene Buhnenfelder und Uferstreifen (Modelltiefe ≤ 8 cm). Am besten mit dem Preset „Niedrigwasser“.</p><div id="dL"></div>
+  </div>
+  <div class="pane" data-t="wirbel">
+   <h2>Wirbel &amp; Kehrwasser</h2>
+   <p class="mut">Wo die Hauptströmung an ruhigem Wasser vorbeistreicht, wird es in eine Walze versetzt: Hafeneinfahrten, Buhnenfelder, hinter Vorsprüngen und an der Muldemündung. ↻ = im Uhrzeigersinn, ↺ = gegen den Uhrzeigersinn.</p>
+   <div id="wL"></div>
+  </div>
+  <div class="pane" data-t="pegel">
+   <h2>Pegel &amp; Abfluss</h2>
+   <div id="pegTab" class="mut">Lade Pegel …</div>
+   <canvas class="spark" id="spark" width="600" height="180"></canvas>
+   <div id="fcBox"></div>
+   <h3>Szenario für die Rechnung</h3>
+   <div class="row" id="presets"></div>
+   <h3 style="color:var(--elbe)">Elbe</h3>
+   <div class="fld"><span>Pegel Dessau <b id="vW"></b></span><input id="sW" type="range" min="20" max="780" step="1"></div>
+   <div class="fld"><span>Q Elbe oberhalb Mulde <b id="vQE"></b></span><input id="sQE" type="range" min="50" max="4500" step="5"></div>
+   <div class="fld"><span>Farbe Elbwasser</span><input id="colE" type="color"></div>
+   <h3 style="color:var(--mulde)">Mulde</h3>
+   <div class="fld"><span>Wasserstand Mulde zum Mittel <b id="vWM"></b></span><input id="sWM" type="range" min="-100" max="400" step="1"></div>
+   <div class="fld"><span>Q Mulde <b id="vQM"></b></span><input id="sQM" type="range" min="5" max="1800" step="1"></div>
+   <div class="fld"><span>Farbe Muldewasser</span><input id="colM" type="color"></div>
+   <p class="mut">Die Partikel tragen die Farbe ihres Flusses. Unterhalb der Mündung siehst du, wie lange das Muldewasser am Ufer entlangzieht, bevor es sich mit der Elbe mischt (Ebene „Elbe/Mulde-Mischung“).</p>
+   <label class="row"><input type="checkbox" id="koppeln" checked> Abfluss an den Pegel koppeln (Abflusskurve, Modell)</label>
+   <div class="row"><button class="btn go" id="calc">Neu rechnen</button><button class="btn alt" id="live">Live-Werte übernehmen</button></div>
+   <div id="hwWarn"></div>
+  </div>
+  <div class="pane" data-t="prognose">
+   <h2>Prognose</h2>
+   <p class="mut">Rechnet die Sohlentwicklung für den gewählten Pegel hoch und vergleicht mit Mittelwasser: Welche Kolke vertiefen sich, wo landet Sand an, welche Bänke fallen trocken?</p>
+   <div class="fld"><span>Zeitraum</span><select id="pDays"><option value="7">7 Tage</option><option value="30" selected>30 Tage</option><option value="90">90 Tage</option><option value="365">1 Jahr</option></select></div>
+   <div class="fld"><span>Wasserstand</span><select id="pSrc"><option value="szen">aktuelles Szenario</option></select></div>
+   <div class="row"><button class="btn go" id="pRun">Prognose rechnen</button></div>
+   <div id="pOut"></div>
+  </div>
+  <div class="pane" data-t="modell">
+   <h2>Modell</h2>
+   <p class="mut">Ohne Peilung ist die Sohle ein Modell. Hier kannst du es an dein Wissen anpassen (z. B. bekannte Tiefen im Hafen).</p>
+   <div id="parBox"></div>
+   <h3>Daten</h3>
+   <div class="fld"><span>Rasterweite (m)</span><select id="csSel"><option>6</option><option>8</option><option selected>10</option><option>14</option></select></div>
+   <div class="row"><button class="btn" id="reOSM">OSM-Daten neu laden</button><button class="btn alt" id="reBuild">Raster neu aufbauen</button><button class="btn alt" id="parReset">Werte zurücksetzen</button></div>
+   <div class="kv" id="dataKV"></div>
+  </div>
+  <div class="pane" data-t="info">
+   <h2>Info &amp; Quellen</h2>
+   <div class="warn">KEINE Navigationskarte und keine Badestellen-Bewertung. Tiefen, Kolke und Bänke sind Modellwerte ohne Peilung. Für die Schifffahrt gelten ELWIS und die amtlichen Pegel.</div>
+   <h3>Buhnenfelder</h3>
+   <p class="mut">Für jedes Feld zwischen zwei Buhnen bestimmt die Elbkoje Buhnenlänge L und Feldlänge F. Nach Feld- und Laborversuchen (Sukhodolov &amp; Uijttewaal 2002, Uijttewaal et al. 2001) bildet sich bei L/F ≥ 0,5 <b>eine Walze</b>, bei längeren Feldern eine <b>Hauptwalze</b> am unteren Buhnenrand und eine schwächere, <b>gegenläufige Nebenwalze</b> in der oberen Ufer-Ecke. Die Walze wird an der Kopflinie von der Hauptströmung mitgerissen (≈ 30 % der Geschwindigkeit am Kopf), am Ufer läuft das Wasser stromauf. An der Kopflinie liegt die Mischungsschicht mit abgelösten Wirbeln (Austausch mit dem Fluss), am Buhnenkopf der Kolk, im Walzenzentrum und in der Nebenwalze setzt sich Feinsediment ab. Steigt das Wasser über die Buhnenkrone, werden die Walzen abgebaut und das Feld durchströmt. Bei Niedrigwasser fallen ufernahe Feldteile und Bänke trocken.</p>
+   <h3>Hochwasser und Aue</h3>
+   <p class="mut">Gelände: Digitales Geländemodell (DGM1) Sachsen-Anhalt; Bewuchs: Oberflächenmodell minus Geländemodell (DOM1 − DGM1) – über 8 m Wald/Bäume, 2,5–8 m Gebüsch, 0,7–2,5 m Sträucher/Röhricht. Überflutet ist nur Gelände unter dem Wasserspiegel, das mit dem Fluss verbunden ist (Priority-Flood: Deiche und Geländerücken halten, Senken dahinter bleiben trocken). Auf der Aue fließt das Wasser nach Manning mit Rauheit je Bewuchs (Wiese/Acker n = 0,035, Sträucher 0,06, Gebüsch 0,09, Wald 0,13; Richtwerte nach Chow 1959). Deichbruch, Qualmwasser, mobile Schutzwände, Siele und Deichverteidigung sind nicht modelliert; Gräben durch Deiche (bis etwa 16 m breit) gelten als geschlossen. Wie gut Deiche abgebildet sind, hängt von der Rasterweite des Geländemodells ab – Ergebnis ist eine Modellvorstellung, keine amtliche Überschwemmungskarte (dafür: Hochwassergefahrenkarten des LHW Sachsen-Anhalt).</p>
+   <h3>Strömungslehre im Modell</h3>
+   <p class="mut"><b>Tiefe:</b> Querprofil aus dem Uferabstand, Talweg nach Pegel; in Kurven Quergefälle nach Rozovskii (Prallhang tief, Gleithang flach). <b>Strömung:</b> Abfluss nach Manning verteilt (∇·(h<sup>5/3</sup>/n ∇φ) = Q), Massenerhaltung exakt. <b>Wirbel:</b> Totwasserzonen mit Stromfunktion ∇²ψ = −ω, angetrieben von der Scherung am Stromstrich. <b>Sohle:</b> Sohlschub τ = ρ g n² u² / h<sup>1/3</sup>, Shields-Zahl, Geschiebe nach Meyer-Peter/Müller, Spiralströmung nach Engelund, Exner-Gleichung (Upwind); in Kehrwassern zusätzlich Schwebstoff-Verlandung.</p>
+   <h3>Quellen</h3>
+   <p class="mut">Gewässer, Buhnen, Wehre, Häfen: © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright) · Wasserstände und Abflüsse: Wasserstraßen- und Schifffahrtsverwaltung des Bundes (WSV), PEGELONLINE · Gelände und Bewuchshöhe: DGM1 und DOM1 Sachsen-Anhalt, © GeoBasis-DE / LVermGeo LSA, Datenlizenz Deutschland – Namensnennung 2.0 · Gelände und Flusssohle (falls in der Seekoje gebaut): DGM-W Elbe 2022, Bundesanstalt für Gewässerkunde und WSA Elbe u. a., Zenodo 10.5281/zenodo.17378778, CC BY 4.0 · Kartenhintergrund: OpenStreetMap · Bibliothek: Leaflet (BSD-2). Fällt Overpass aus, nutzt die Elbkoje das Revier „dessau“ aus deiner Seekoje (falls gebaut).</p>
+  </div>
+ </div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+/* ================================================================ Einstellungen */
+const CFG = {
+  bbox: [12.150, 51.825, 12.310, 51.895],            // West, Süd, Ost, Nord (Dessau-Roßlau)
+  overpass: ['https://overpass-api.de/api/interpreter', 'https://z.overpass-api.de/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'],
+  pegel: 'https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/',
+  st: { ROSSLAU: 'e97116a4-7d30-4671-8ba1-cdce0a153d1d', DESSAU: '1edc5fa4-88af-47f5-95a4-0e77a06fe8b1', VOCKERODE: 'ae93f2a5-612e-4514-b5fd-9c8aecdd73c7', AKEN: '094b96e5-caeb-46d3-a8ee-d44182add069' },
+  seekoje: '../See-Editor/dessau-revier.json',
+  seekojeUmg: '../See-Editor/dessau-umgebung.json',
+  gelaende: '../See-Editor/dessau-gelaende.json',     // Gelände + Bewuchshöhe (DGM1/DOM1 LSA) aus der Seekoje
+  dgmw: '../See-Editor/dessau-dgmw.json',             // amtliches Gelände + Flusssohle (DGM-W Elbe 2022, BfG/WSV, CC BY 4.0) aus der Seekoje
+  PNP: { ROSSLAU: 53.846, DESSAU: 52.961 },           // Pegelnullpunkte m NHN (DHHN2016, PEGELONLINE)
+  gaugeLL: { ROSSLAU: [51.881407, 12.236541], DESSAU: [51.856888, 12.223277] },
+  MWr: 170,                                           // MW Roßlau (cm)   // Landschaft (Wald, Wiese, Acker, Siedlung, Straßen) aus der Seekoje
+  MW: 187, MNW: 83, MHW: 467, HHW: 746,                // Pegel Dessau, cm (Hauptwerte 2010/2020 laut PEGELONLINE)
+  MQ: 435, MQmulde: 75
+};
+const ZIELE = [
+  { id: 'gesamt', name: 'Dessau-Roßlau (alles)' },
+  { id: 'elbe', name: 'Elbe Roßlau–Dessau', re: null, ll: [51.868, 12.235], z: 14 },
+  { id: 'muendung', name: 'Muldemündung', re: /Muldemündung/i, ll: [51.8680, 12.2312], z: 16 },
+  { id: 'mulde', name: 'Mulde (Stadtstrecke, Wehr)', re: /Muldewehr/i, ll: [51.845, 12.255], z: 15 },
+  { id: 'wallwitz', name: 'Wallwitzhafen', re: /Wallwitzhafen/i, ll: [51.8610, 12.2317], z: 17 },
+  { id: 'leopold', name: 'Leopoldshafen', re: /Leopoldshafen/i, z: 17 },
+  { id: 'oel', name: 'Roßlauer Werft / Ölhafen', re: /Ölhafen|Oelhafen|Roßlauer Werft/i, ll: [51.8812, 12.2296], z: 17 },
+  { id: 'industrie', name: 'Industriehafen Roßlau', re: /Industriehafen/i, z: 16 }
+];
+const PDEF = { elbeD: 2.8, muldeD: 1.6, hafenD: 2.5, altD: 1.2, crest: 0.2, wehrH: 0.6, nE: 0.026, nM: 0.030, d50E: 1.4, d50M: 0.8, bendA: 4, deadFrac: 0.25, eddyA: 0.35,
+  thetaC: 0.047, qsFac: 1, spiralA: 7, tauCD: 0.15, ssc: 0.03, ws: 0.0005, rhoDry: 1200, kolkThr: 0.03, bankThr: 0.03, dzThr: 0.15, kalib: 0.03, hmin: 0.08, slopeFac: 0.5,
+  fieldD: 2.0, fieldDep: 0.4, headScour: 1.2, gyreA: 0.3, nWiese: 0.035, nStrauch: 0.06, nGebuesch: 0.09, nWald: 0.13 };
+const PAR_UI = [
+  ['elbeD', 'Elbe: Talwegtiefe bei MW (m)', 0.1], ['muldeD', 'Mulde: Tiefe bei MQ (m)', 0.1], ['hafenD', 'Häfen: Tiefe bei MW, Standard (m)', 0.1],
+  ['crest', 'Buhnenkrone über MW (m)', 0.05], ['wehrH', 'Muldewehr: Überfallhöhe bei MQ (m)', 0.05],
+  ['nE', 'Rauheit Manning n Elbe', 0.001], ['nM', 'Rauheit Manning n Mulde', 0.001], ['d50E', 'Korngröße d50 Elbe (mm)', 0.1], ['d50M', 'Korngröße d50 Mulde (mm)', 0.1],
+  ['bendA', 'Kurven-Quergefälle (Rozovskii A)', 0.5], ['spiralA', 'Spiralströmung (Engelund)', 0.5], ['deadFrac', 'Totwasser-Schwelle (Anteil)', 0.05], ['eddyA', 'Walzenstärke (Anteil Stromstrich)', 0.05],
+  ['fieldD', 'Buhnenfeld: Tiefe an der Kopflinie bei MW (m)', 0.1], ['fieldDep', 'Buhnenfeld: Verlandung im Walzenzentrum (m)', 0.05], ['headScour', 'Kolktiefe am Buhnenkopf (m)', 0.1], ['gyreA', 'Buhnenfeld-Walze (Anteil Kopfströmung)', 0.05],
+  ['nWald', 'Aue: Rauheit Wald (Manning n)', 0.005], ['nGebuesch', 'Aue: Rauheit Gebüsch', 0.005], ['nWiese', 'Aue: Rauheit Wiese/Acker', 0.005],
+  ['ssc', 'Schwebstoff (kg/m³)', 0.005], ['kalib', 'Prognose-Kalibrierfaktor', 0.005]
+];
+const HAFEN_D = [[/Wallwitz/i, 2.5], [/Leopold/i, 1.8], [/Ölhafen|Oelhafen/i, 3.0], [/Industrie/i, 3.2]];
+
+/* ================================================================ Zustand */
+const $ = s => document.querySelector(s);
+const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
+const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
+let P = Object.assign({}, PDEF, ls.get('par', {}));
+let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
+let FARBE = Object.assign({ E: '#5fd4f5', M: '#d9a75f' }, ls.get('farbe', {}));
+let GRID = null, OSM = null, RES = null, PROG = null, LIVE = {}, HARB = [], NAMED = [];
+let kMode = 'tendenz', worker = null, ready = false;
+
+const toast = (t, ms = 3500) => { const m = $('#toast'); m.textContent = t; m.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => m.style.display = 'none', ms); };
+const busy = (t, s = '') => { $('#busy').style.display = t ? 'grid' : 'none'; if (t) { $('#busyT').textContent = t; $('#busyS').textContent = s; } };
+
+/* ================================================================ Karte */
+const map = L.map('map', { zoomControl: false, attributionControl: true, preferCanvas: true }).setView([51.866, 12.235], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap-Mitwirkende · Pegel: WSV/PEGELONLINE' }).addTo(map);
+const ui = el('div'); map.getContainer().append(ui);
+ui.innerHTML = `
+ <div class="card" id="pc"><div class="dial" id="pcDial">≈</div><div><b id="pcB">– cm · – m³/s</b><small id="pcS">Pegel Dessau · lädt …</small></div></div>
+ <button class="card" id="ebtn">Ebenen ▸</button>
+ <div class="card" id="ebene"></div>
+ <div class="rb"><button id="bZin" title="Vergrößern">+</button><button id="bZout" title="Verkleinern">−</button><button id="bHome" title="Ausschnitt">⌂</button><button id="bGps" title="Mein Standort">📍</button><button id="bMeas" title="Messen">📏</button></div>
+ <button id="fab">◎ Kolke</button>
+ <div id="legend"></div>`;
+const cv = el('canvas', { id: 'cv' }); map.getContainer().append(cv);
+L.DomEvent.disableClickPropagation(ui); L.DomEvent.disableScrollPropagation(ui);
+const LY = { raster: null, hot: L.layerGroup().addTo(map), wirb: L.layerGroup().addTo(map), bauw: L.layerGroup(), namen: L.layerGroup().addTo(map), gps: L.layerGroup().addTo(map), meas: L.layerGroup().addTo(map), pegel: L.layerGroup().addTo(map) };
+const SHOW = Object.assign({ part: true, raster: 'aus', hot: true, wirb: true, bauw: false, namen: true, pegel: true, land: true, ufer: true, dry: true }, ls.get('show', {}));
+LY.land = null;
+
+/* ================================================================ Geometrie Raster ↔ Länge/Breite */
+function makeGrid(cs) {
+  const [W, S_, E, N] = CFG.bbox, phi = (S_ + N) / 2 * Math.PI / 180;
+  const mLat = 111132.92 - 559.82 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi), mLon = 111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi);
+  const nx = Math.round((E - W) * mLon / cs), ny = Math.round((N - S_) * mLat / cs);
+  return { cs, nx, ny, W, N, mLat, mLon, E: W + nx * cs / mLon, S: N - ny * cs / mLat,
+    px: (lon, lat) => [(lon - W) * mLon / cs, (N - lat) * mLat / cs],                       // Pixelkante
+    ll: (i, j) => [N - (j + 0.5) * cs / mLat, W + (i + 0.5) * cs / mLon] };             // Zellmitte → [lat, lon]
+}
+
+/* ================================================================ UTM 33 (ETRS89/GRS80, Krüger-Reihe) */
+function utm33(lat, lon) { return utmZ(lat, lon, 15); }
+function utmZ(lat, lon, lon0) {
+  const a = 6378137, f = 1 / 298.257222101, n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64), k0 = 0.9996;
+  const al = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+  const p = lat * Math.PI / 180, l = (lon - lon0) * Math.PI / 180, c = 2 * Math.sqrt(n) / (1 + n);
+  const t = Math.sinh(Math.atanh(Math.sin(p)) - c * Math.atanh(c * Math.sin(p))), xi = Math.atan(t / Math.cos(l)), eta = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t));
+  let E = eta, N = xi; for (let j = 1; j <= 3; j++) { E += al[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); N += al[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
+  return [500000 + k0 * A * E, k0 * A * N];
+}
+/* ================================================================ DGM-W (Gelände + Sohle, metergenau) */
+let DGM = null;
+async function loadDGM() {
+  try {
+    const m = await fetch(CFG.dgmw, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null); if (!m) return null;
+    const buf = await fetch(new URL(m.file, new URL(CFG.dgmw, location.href)).href).then(r => r.arrayBuffer());
+    DGM = Object.assign({ z: new Int16Array(buf) }, m); return DGM;
+  } catch (e) { DGM = null; return null; }
+}
+function dgmAt(E, N) {   // bilinear, m NHN oder NaN
+  const d = DGM, fx = (E - d.origin_utm.x) / d.cellsize - 0.5, fy = (d.origin_utm.y + d.nrows * d.cellsize - N) / d.cellsize - 0.5;
+  const i = Math.floor(fx), j = Math.floor(fy); if (i < 0 || j < 0 || i >= d.ncols - 1 || j >= d.nrows - 1) return NaN;
+  const a = fx - i, b = fy - j, k = j * d.ncols + i, z = d.z, q = [z[k], z[k + 1], z[k + d.ncols], z[k + d.ncols + 1]];
+  if (q.some(v => v === d.nodata)) { const ok = q.filter(v => v !== d.nodata); return ok.length ? ok.reduce((s, v) => s + v, 0) / ok.length / 100 : NaN; }
+  return ((q[0] * (1 - a) + q[1] * a) * (1 - b) + (q[2] * (1 - a) + q[3] * a) * b) / 100;
+}
+function gridUTM(g) {     // affine Abbildung Rasterzelle (i, j) → UTM aus drei Punkten
+  const p0 = utm33(...g.ll(0, 0)), pi = utm33(...g.ll(1000, 0)), pj = utm33(...g.ll(0, 1000));
+  return (i, j) => [p0[0] + (pi[0] - p0[0]) * i / 1000 + (pj[0] - p0[0]) * j / 1000, p0[1] + (pi[1] - p0[1]) * i / 1000 + (pj[1] - p0[1]) * j / 1000];
+}
+function zbedFor(R) {     // mittlere Sohl-/Geländehöhe je Rechenzelle
+  const A = gridUTM(R.g), k = Math.max(1, Math.ceil(R.cs / DGM.cellsize)), z = new Float32Array(R.nx * R.ny).fill(NaN);
+  for (let j = 0; j < R.ny; j++) for (let i = 0; i < R.nx; i++) {
+    let s = 0, c = 0;
+    for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) { const [E, N] = A(i - 0.5 + (a + 0.5) / k, j - 0.5 + (b + 0.5) / k), v = dgmAt(E, N); if (isFinite(v)) { s += v; c++; } }
+    if (c) z[j * R.nx + i] = s / c;
+  }
+  return z;
+}
+/* ================================================================ Gelände + Bewuchs (DGM1/DOM1 Sachsen-Anhalt) */
+let TER = null, NEED = null, FID = null, FXI = null, FETA = null;
+async function loadTER() {
+  try {
+    const base = new URL(CFG.gelaende, location.href), m = await fetch(base.href, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null); if (!m) return null;
+    const [zb, vb] = await Promise.all([fetch(new URL(m.file, base).href).then(r => r.arrayBuffer()), m.veg_file ? fetch(new URL(m.veg_file, base).href).then(r => r.arrayBuffer()) : null]);
+    TER = Object.assign({ z: new Int16Array(zb), veg: vb ? new Uint8Array(vb) : null }, m); return TER;
+  } catch (e) { TER = null; return null; }
+}
+function terUTM(lat, lon) { return utmZ(lat, lon, TER.zone === 33 ? 15 : 9); }
+// Gelände je Rechenzelle (bilinear, m NHN) und Bewuchsklasse (0 Wiese/Acker, 1 Sträucher, 2 Gebüsch, 3 Wald)
+function terrainFor(R) {
+  const t = TER, N = R.nx * R.ny, z = new Float32Array(N).fill(NaN), vg = new Uint8Array(N), sc = t.z_scale || 0.01;
+  const vcls = v => t.veg_mode === 'klasse' ? v : v === 255 ? 0 : v >= 80 ? 3 : v >= 25 ? 2 : v >= 7 ? 1 : 0;   // Höhe in dm → Klasse
+  for (let j = 0; j < R.ny; j++) for (let i = 0; i < R.nx; i++) {
+    const [lat, lon] = R.g.ll(i, j), [E, Nn] = terUTM(lat, lon);
+    const fx = (E - t.origin.x) / t.cellsize - 0.5, fy = (t.origin.y - Nn) / t.cellsize - 0.5, a0 = Math.floor(fx), b0 = Math.floor(fy);
+    if (a0 < 0 || b0 < 0 || a0 >= t.ncols - 1 || b0 >= t.nrows - 1) continue;
+    const a = fx - a0, b = fy - b0, k = b0 * t.ncols + a0, q = [t.z[k], t.z[k + 1], t.z[k + t.ncols], t.z[k + t.ncols + 1]];
+    if (q.some(v => v === t.nodata)) continue;
+    const mx = Math.max(q[0], q[1], q[2], q[3]), mn = Math.min(q[0], q[1], q[2], q[3]);   // Deichkronen/Geländerücken nicht wegmitteln
+    z[j * R.nx + i] = (mx - mn > 0.8 / sc ? mx : ((q[0] * (1 - a) + q[1] * a) * (1 - b) + (q[2] * (1 - a) + q[3] * a) * b)) * sc;
+    if (t.veg) vg[j * R.nx + i] = vcls(t.veg[Math.round(fy) * t.ncols + Math.round(fx)]);
+  }
+  return { z, veg: vg };
+}
+function gaugeH(sz) {     // Wasserspiegel an den Pegeln (m NHN)
+  const s = sz || SZ, live = s.src === 'live' && LIVE.ROSSLAU && LIVE.ROSSLAU.W;
+  const Wr = live ? LIVE.ROSSLAU.W.value : s.W - CFG.MW + CFG.MWr;
+  return { ROSSLAU: CFG.PNP.ROSSLAU + Wr / 100, DESSAU: CFG.PNP.DESSAU + s.W / 100 };
+}
+
+/* ================================================================ Daten laden */
+function idb() { return new Promise((ok, no) => { const r = indexedDB.open('elbkoje', 1); r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function dbGet(k) { try { const d = await idb(); return await new Promise(ok => { const q = d.transaction('d').objectStore('d').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch (e) { return null; } }
+async function dbPut(k, v) { try { const d = await idb(); d.transaction('d', 'readwrite').objectStore('d').put(v, k); } catch (e) {} }
+
+async function overpass(q) {
+  let last;
+  for (const u of CFG.overpass) {
+    try {
+      const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (!r.ok) throw Error('Overpass HTTP ' + r.status);
+      return await r.json();
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+async function loadOSM(force) {
+  const key = 'osm-' + CFG.bbox.join(',');
+  if (!force) { const c = await dbGet(key); if (c) return c; }
+  const [W, S_, E, N] = CFG.bbox, b = `${S_},${W},${N},${E}`;
+  const q = `[out:json][timeout:120];
+(way["natural"="water"](${b});relation["natural"="water"](${b});way["waterway"="riverbank"](${b});relation["waterway"="riverbank"](${b});
+ way["landuse"="basin"](${b});way["water"="harbour"](${b});relation["water"="harbour"](${b});way["landuse"="harbour"](${b}););out geom;
+way["waterway"~"^(river|canal)$"](${b});out geom;
+(way["man_made"="groyne"](${b});way["waterway"~"^(weir|dam)$"](${b});node["waterway"="weir"](${b});way["man_made"="pier"](${b}););out geom;
+nwr["name"~"Wallwitzhafen|Leopoldshafen|Ölhafen|Oelhafen|Industriehafen|Hafen Roßlau|Roßlauer Werft|Muldemündung|Muldewehr|Kornhaus"](${b});out center tags;`;
+  const d = await overpass(q);
+  const o = { t: new Date().toISOString(), src: 'OSM (Overpass)', elements: d.elements };
+  await dbPut(key, o); return o;
+}
+async function loadSeekoje() {
+  const r = await fetch(CFG.seekoje, { cache: 'no-cache' }); if (!r.ok) throw Error('Seekoje-Revier fehlt');
+  const j = await r.json();
+  if (!window.proj4) await new Promise((ok, no) => { const s = el('script', { src: 'https://unpkg.com/proj4@2.11.0/dist/proj4.js', onload: ok, onerror: no }); document.head.append(s); });
+  const pr = proj4('+proj=utm +zone=33 +ellps=GRS80 +units=m +no_defs', 'WGS84'), o = j.origin_utm;
+  const ring = R => R.map(q => { const [lon, lat] = pr.forward([q[0] + o.x, q[1] + o.y]); return { lat, lon }; });
+  const els = (j.water || []).map((w, n) => ({ type: 'seekoje', id: n, tags: { natural: 'water', name: w.name || '' }, rings: [ring(w.outer)].concat((w.islands || []).map(ring)) }));
+  return { t: j.erstellt, src: 'Seekoje (dessau-revier.json)', elements: els };
+}
+
+// offene Wegstücke zu Ringen zusammensetzen
+const eqp = (a, b) => a.lat === b.lat && a.lon === b.lon;
+function assemble(segs) {
+  const out = []; const pool = segs.map(s => s.slice());
+  while (pool.length) {
+    let cur = pool.pop(), g = 0;
+    while (!eqp(cur[0], cur[cur.length - 1]) && g++ < 50000) {
+      let f = false;
+      for (let i = 0; i < pool.length; i++) {
+        const q = pool[i], e = cur[cur.length - 1];
+        if (eqp(q[0], e)) cur = cur.concat(q.slice(1));
+        else if (eqp(q[q.length - 1], e)) cur = cur.concat(q.slice().reverse().slice(1));
+        else if (eqp(q[q.length - 1], cur[0])) cur = q.concat(cur.slice(1));
+        else if (eqp(q[0], cur[0])) cur = q.slice().reverse().concat(cur.slice(1));
+        else continue;
+        pool.splice(i, 1); f = true; break;
+      }
+      if (!f) break;
+    }
+    if (cur.length > 3 && eqp(cur[0], cur[cur.length - 1])) out.push(cur);
+  }
+  return out;
+}
+// Linien in Fließrichtung zu Ketten verbinden (OSM-Flüsse sind in Fließrichtung gezeichnet)
+function chains(ways) {
+  const pool = ways.map(w => w.slice()), out = [];
+  while (pool.length) {
+    let cur = pool.pop(), ch = true;
+    while (ch) {
+      ch = false;
+      for (let i = 0; i < pool.length; i++) {
+        const q = pool[i];
+        if (eqp(q[0], cur[cur.length - 1])) { cur = cur.concat(q.slice(1)); pool.splice(i, 1); ch = true; break; }
+        if (eqp(q[q.length - 1], cur[0])) { cur = q.concat(cur.slice(1)); pool.splice(i, 1); ch = true; break; }
+      }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+/* ================================================================ Aufbereiten & Rastern */
+function prepare(osm) {
+  const polys = [], rivers = { 1: [], 2: [] }, groynes = [], weirs = [], named = [];
+  for (const e of osm.elements) {
+    const t = e.tags || {};
+    if (e.type === 'seekoje') { polys.push({ rings: e.rings, tags: t }); continue; }
+    if (e.center || (e.type === 'node' && t.name && !t.waterway)) { if (t.name) named.push({ name: t.name, lat: (e.center || e).lat, lon: (e.center || e).lon, tags: t }); continue; }
+    const isLine = /^(river|canal)$/.test(t.waterway || '');
+    if (t.man_made === 'groyne' || t.man_made === 'pier') { if (e.geometry) groynes.push({ g: e.geometry, pier: t.man_made === 'pier' }); continue; }
+    if (/^(weir|dam)$/.test(t.waterway || '')) { if (e.geometry) weirs.push(e.geometry); else if (e.type === 'node') weirs.push([{ lat: e.lat, lon: e.lon }]); continue; }
+    if (isLine && e.geometry) {
+      const nm = t.name || '';
+      if (/^Elbe$/i.test(nm)) rivers[1].push(e.geometry); else if (/Mulde/i.test(nm) && !/^Alte |Jonitzer/i.test(nm)) rivers[2].push(e.geometry);
+      continue;
+    }
+    // Wasserflächen
+    let rings = [];
+    if (e.type === 'way' && e.geometry) rings = assemble([e.geometry]);
+    else if (e.type === 'relation' && e.members) {
+      const o = [], i = [];
+      for (const m of e.members) if (m.type === 'way' && m.geometry) (m.role === 'inner' ? i : o).push(m.geometry);
+      rings = assemble(o).concat(assemble(i));
+    }
+    if (rings.length) polys.push({ rings, tags: t });
+    if (t.name && /hafen/i.test(t.name) && rings.length) {
+      let la = 0, lo = 0, n = 0; for (const p of rings[0]) { la += p.lat; lo += p.lon; n++; }
+      named.push({ name: t.name, lat: la / n, lon: lo / n, tags: t, poly: true });
+    }
+  }
+  // Häfen = benannte Hafenbecken
+  HARB = [];
+  const harbOf = t => {
+    const nm = t.name || '';
+    if (!(/hafen/i.test(nm) || t.water === 'harbour' || t.landuse === 'basin' || t.landuse === 'harbour' || t.harbour === 'yes')) return 0;
+    const key = nm || 'Hafenbecken';
+    let k = HARB.findIndex(h => h.name === key);
+    if (k < 0) { const dd = HAFEN_D.find(x => x[0].test(key)); HARB.push({ name: key, d: (P.hafen && P.hafen[key] != null) ? P.hafen[key] : dd ? dd[1] : null }); k = HARB.length - 1; }
+    return 3 + k;
+  };
+  // Häfen, deren Becken in OSM anders heißt (z. B. Wallwitzhafen = „Peisker“): benannte Slipanlagen/Marinas ≤ 40 m vom Becken
+  const pip = (r, la, lo) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a.lat > la) !== (b.lat > la) && lo < (b.lon - a.lon) * (la - a.lat) / (b.lat - a.lat) + a.lon) c = !c; } return c; };
+  const dSeg = (r, la, lo) => { const kx = 111320 * Math.cos(la * Math.PI / 180), ky = 111320; let m = 1e9; for (let i = 1; i < r.length; i++) { const ax = (r[i - 1].lon - lo) * kx, ay = (r[i - 1].lat - la) * ky, bx = (r[i].lon - lo) * kx, by = (r[i].lat - la) * ky, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)); m = Math.min(m, Math.hypot(ax + t * dx, ay + t * dy)); } return m; };
+  const hn = named.filter(n => !n.poly && /^[\wÄÖÜäöüß.-]*hafen$/i.test(n.name)).concat(named.filter(n => !n.poly && /hafen/i.test(n.name) && /marina|slipway/.test(n.tags.leisure || '')));
+  for (const p of polys) {
+    const t = p.tags; if (/hafen/i.test(t.name || '') || t.harbour === 'yes' || t.water === 'river' || /^Elbe$|Mulde/i.test(t.name || '') || !p.rings[0] || p.rings[0].length < 4) continue;
+    let a0 = 90, a1 = -90, o0 = 180, o1 = -180; for (const r of p.rings) for (const q of r) { a0 = Math.min(a0, q.lat); a1 = Math.max(a1, q.lat); o0 = Math.min(o0, q.lon); o1 = Math.max(o1, q.lon); }
+    if ((a1 - a0) * 111320 > 1500 || (o1 - o0) * 68700 > 1500) continue;   // nur Becken, keine Flussflächen
+    const n = hn.find(n => p.rings.some(r => pip(r, n.lat, n.lon) || dSeg(r, n.lat, n.lon) < 40));
+    if (n) { const nm = (n.name.match(/[\wÄÖÜäöüß-]*hafen/i) || [n.name])[0]; p.tags = Object.assign({}, t, { name: nm + (t.name ? ` (${t.name})` : ''), harbour: 'yes' }); }
+  }
+  for (const p of polys) {
+    const nm = p.tags.name || '';
+    p.cls = harbOf(p.tags) || (/^Elbe$/i.test(nm) || /Elbe \(|^Elbe-/i.test(nm) ? 1 : /Mulde/i.test(nm) && !/^Alte |Jonitzer/i.test(nm) ? 2 : 0);
+  }
+  NAMED = named;
+  return { polys, rivers: { 1: chains(rivers[1]), 2: chains(rivers[2]) }, groynes, weirs };
+}
+
+function rasterize(D, cs) {
+  const g = makeGrid(cs), { nx, ny } = g, N = nx * ny;
+  const c = el('canvas', { width: nx, height: ny }), x = c.getContext('2d', { willReadFrequently: true });
+  const path = rings => { x.beginPath(); for (const r of rings) { r.forEach((p, n) => { const [a, b] = g.px(p.lon, p.lat); n ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); } };
+  const read = (thr) => { const d = x.getImageData(0, 0, nx, ny).data, m = new Uint8Array(N); for (let k = 0; k < N; k++) m[k] = d[k * 4 + 3] > thr ? 1 : 0; return m; };
+  const clear = () => x.clearRect(0, 0, nx, ny);
+  // Wasser: Flächen + schmales Band entlang der Flussachsen (falls Flächen Lücken haben)
+  clear(); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
+  for (const rv of [1, 2]) for (const ch of D.rivers[rv]) {
+    x.lineWidth = (rv === 1 ? 80 : 26) / cs; x.beginPath(); ch.forEach((p, n) => { const [a, b] = g.px(p.lon, p.lat); n ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke();
+  }
+  for (const p of D.polys) { if (p.tags.zone) continue; path(p.rings); x.fill('evenodd'); }
+  const water = read(110);
+  // Klassen
+  const cls = new Uint8Array(N);
+  const codes = [...new Set(D.polys.map(p => p.cls).filter(v => v))].sort((a, b) => a - b);
+  for (const code of codes) {
+    clear(); for (const p of D.polys) if (p.cls === code) { path(p.rings); x.fill('evenodd'); }
+    const m = read(127); for (let k = 0; k < N; k++) if (m[k] && water[k] && (cls[k] === 0 || code >= 3)) cls[k] = code;
+  }
+  // Buhnen / Wehre
+  clear(); x.lineWidth = Math.max(1.2, 4 / cs); x.strokeStyle = '#fff';
+  for (const gr of D.groynes) { x.beginPath(); gr.g.forEach((p, n) => { const [a, b] = g.px(p.lon, p.lat); n ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke(); }
+  const groyne = read(90); for (let k = 0; k < N; k++) groyne[k] = groyne[k] && water[k] ? 1 : 0;
+  clear(); x.lineWidth = Math.max(1.5, 6 / cs);
+  for (const w of D.weirs) { x.beginPath(); if (w.length === 1) { const [a, b] = g.px(w[0].lon, w[0].lat); x.arc(a, b, 1.5, 0, 7); x.fill(); } else { w.forEach((p, n) => { const [a, b] = g.px(p.lon, p.lat); n ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke(); } }
+  const weir = read(90); for (let k = 0; k < N; k++) weir[k] = weir[k] && water[k] && !groyne[k] ? 1 : 0;
+  // Flussachsen in Rasterkoordinaten + Zu-/Abflüsse am Rand
+  const lines = [], inflows = [], outflows = [];
+  const inside = p => p.lon > g.W && p.lon < g.E && p.lat > g.S && p.lat < g.N;
+  const toG = p => { const [a, b] = g.px(p.lon, p.lat); return [a - 0.5, b - 0.5]; };
+  const edgePt = (a, b) => {   // Schnitt der Strecke a→b mit dem Gebietsrand
+    let lo = 0, hi = 1; const ia = inside(a);
+    for (let s = 0; s < 30; s++) { const m = (lo + hi) / 2, p = { lat: a.lat + (b.lat - a.lat) * m, lon: a.lon + (b.lon - a.lon) * m }; if (inside(p) === ia) lo = m; else hi = m; }
+    const m = (lo + hi) / 2, p = { lat: a.lat + (b.lat - a.lat) * m, lon: a.lon + (b.lon - a.lon) * m }, [i, j] = toG(p);
+    return { i: Math.max(0, Math.min(nx - 1, i)), j: Math.max(0, Math.min(ny - 1, j)) };
+  };
+  for (const rv of [1, 2]) for (const ch of D.rivers[rv]) {
+    const pts = ch.filter(inside).map(toG); if (pts.length >= 2) lines.push({ river: rv, pts });
+    for (let a = 1; a < ch.length; a++) {
+      const A = inside(ch[a - 1]), B = inside(ch[a]);
+      if (!A && B) inflows.push(Object.assign({ river: rv }, edgePt(ch[a - 1], ch[a])));
+      if (A && !B && rv === 1) outflows.push(edgePt(ch[a - 1], ch[a]));
+    }
+  }
+  return { g, nx, ny, cs, water, groyne, weir, cls, lines, inflows, outflows };
+}
+
+/* ================================================================ Rechenkern */
+function startWorker() {
+  if (worker) worker.terminate();
+  worker = new Worker('engine.js');
+  worker.onmessage = e => {
+    const m = e.data;
+    if (m.type === 'ready') { ready = true; GRID.info = m.info; NEED = m.need || null; FID = m.fid || null; FXI = m.fxi || null; FETA = m.feta || null; FCELLS = null; if (FID) { FCELLS = []; for (let k = 0; k < FID.length; k++) { const f = FID[k]; if (f >= 0) (FCELLS[f] || (FCELLS[f] = [])).push(k); } } dataInfo(); compute(); }
+    else if (m.type === 'result') onResult(m.r);
+    else if (m.type === 'progress') busy('Prognose …', `${m.done}/${m.steps}`);
+    else if (m.type === 'error') { busy(false); toast('Rechenfehler: ' + m.msg.split('\n')[0], 8000); console.error(m.msg); }
+  };
+}
+function params(sz) {
+  const s = sz || SZ;
+  const o = Object.assign({}, P, { dW: (s.W - CFG.MW) / 100, dWM: (s.WM || 0) / 100, QE: s.QE, QM: s.QM, harbors: undefined });
+  if ((DGM || TER) && GRID) { const H = gaugeH(s); o.gauges = Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; }); }
+  return o;
+}
+let setupLevel = null;
+function compute() {
+  if (!ready) return;
+  if (DGM && !TER && GRID && GRID.zbed) { const H = gaugeH(), lv = Math.max(H.ROSSLAU, H.DESSAU); if (setupLevel == null || Math.abs(lv - setupLevel) > 0.05) { setupWorker(); return; } }
+  busy(TER && SZ.W > CFG.MHW - 80 ? 'Rechne Hochwasser mit Aue …' : 'Rechne Strömung …', `${GRID.nx} × ${GRID.ny} Zellen à ${GRID.cs} m`);
+  PROG = null; worker.postMessage({ cmd: 'run', p: params() });
+}
+function onResult(r) {
+  busy(false);
+  if (r.dz) { PROG = r; kMode = 'prognose'; } else { RES = r; }
+  if (r.dz) RES = Object.assign(RES || {}, { h: r.h, u: r.u, v: r.v, wet: r.wet, rate: r.rate, tau: r.tau, theta: r.theta, zone: r.zone, marks: r.marks, stats: r.stats, mix: r.mix, wse: r.wse, flood: r.flood, dry: r.dry, fld: r.fld, fgeo: r.fgeo, psi: r.psi, dryList: r.dryList, hot: RES ? RES.hot : r.hot });
+  buildSpeed(); resetParticles(); drawRaster(); drawDry(); drawHot(); drawWirbel(); fillPanes(); drawShore();
+  toast(r.dz ? `Prognose fertig (${r.days} Tage)` : `Gerechnet in ${(r.ms / 1000).toFixed(1)} s · ${r.it} Iterationen`);
+}
+
+/* ================================================================ Partikel */
+let SPD = null, parts = [], wetIdx = null, frame = 0;
+function buildSpeed() {
+  const { nx, ny } = GRID, N = nx * ny; SPD = new Float32Array(N); let n = 0;
+  for (let k = 0; k < N; k++) if (RES.wet[k]) { SPD[k] = Math.hypot(RES.u[k], RES.v[k]); n++; }
+  wetIdx = new Int32Array(n); n = 0; for (let k = 0; k < N; k++) if (RES.wet[k]) wetIdx[n++] = k;
+}
+let VIEW = null;
+function viewBox() {
+  if (!GRID) return; const s = map.getSize(), a = map.containerPointToLatLng({ x: 0, y: 0 }), b = map.containerPointToLatLng({ x: s.x, y: s.y });
+  const [i0, j0] = GRID.g.px(a.lng, a.lat), [i1, j1] = GRID.g.px(b.lng, b.lat);
+  VIEW = { i0: Math.max(0, Math.floor(i0)), j0: Math.max(0, Math.floor(j0)), i1: Math.min(GRID.nx - 1, Math.ceil(i1)), j1: Math.min(GRID.ny - 1, Math.ceil(j1)) };
+}
+function spawn(p) {
+  let k = -1;
+  if (VIEW && VIEW.i1 > VIEW.i0 && VIEW.j1 > VIEW.j0) for (let t = 0; t < 25; t++) {   // bevorzugt im sichtbaren Ausschnitt
+    const i = VIEW.i0 + ((Math.random() * (VIEW.i1 - VIEW.i0 + 1)) | 0), j = VIEW.j0 + ((Math.random() * (VIEW.j1 - VIEW.j0 + 1)) | 0), q = j * GRID.nx + i;
+    if (RES.wet[q]) { k = q; break; }
+  }
+  // jeder dritte Partikel startet im Buhnenkessel, damit die Walzen sichtbar kreisen (die Kessel sind klein)
+  if (FID && RES.stats && RES.stats.walzenFaktor > 0.15 && Math.random() < 0.33 && VIEW) for (let t = 0; t < 40; t++) {
+    const i = VIEW.i0 + ((Math.random() * (VIEW.i1 - VIEW.i0 + 1)) | 0), j = VIEW.j0 + ((Math.random() * (VIEW.j1 - VIEW.j0 + 1)) | 0), q = j * GRID.nx + i;
+    if (FID[q] >= 0 && RES.wet[q]) { k = q; break; }
+  }
+  if (k < 0) k = wetIdx[(Math.random() * wetIdx.length) | 0];
+  p.i = (k % GRID.nx) + Math.random() - 0.5; p.j = ((k / GRID.nx) | 0) + Math.random() - 0.5; p.age = 0; p.life = 40 + Math.random() * 160; p.st = 0;
+}
+function resetParticles() {
+  if (!wetIdx || !wetIdx.length) return;
+  viewBox(); const n = +$('#pN').value; parts = Array.from({ length: n }, () => { const p = {}; spawn(p); p.age = Math.random() * p.life; return p; });
+  viewBox(); clearCv();
+}
+// Buhnenfeld-Walze feiner als das Rechenraster: Stromfunktion im Viereck aus Buhnenwurzeln und -köpfen
+// (ξ stromab entlang der Kopflinie, η vom Ufer zur Kopflinie), wie im Rechenkern – für die Partikel
+// Buhnenkessel als elliptische Walze (Sukhodolov/Uijttewaal: kreisende Strömung, am Ufer stromauf, an der Kopflinie
+// stromab). Die Ellipse wird aus den Zellen des Feldes bestimmt – so kreisen die Partikel auch in Buchten, die nur
+// 2–3 Rasterzellen tief sind, auf geschlossenen Bahnen. Bei langen Feldern: Hauptwalze stromab + gegenläufige Nebenwalze.
+let FCELLS = null, EGEO = null, EGEO_RES = null;
+function fieldGeom(f) {
+  if (EGEO_RES !== RES) { EGEO = []; EGEO_RES = RES; }
+  if (EGEO[f] !== undefined) return EGEO[f];
+  const G = RES.fgeo, GN = 18, o = f * GN, L = FCELLS && FCELLS[f];
+  if (!G || o + GN > G.length || !L || L.length < 2) return (EGEO[f] = null);
+  const nx = GRID.nx, side = G[o + 14];
+  let cx = 0, cy = 0; for (const k of L) { cx += k % nx; cy += (k / nx) | 0; } cx /= L.length; cy /= L.length;
+  // Längsachse der Bucht aus ihren Zellen (Hauptachse), Richtung wie die Strömung im Fluss
+  let sxx = 0, syy = 0, sxy = 0; for (const k of L) { const dx = k % nx - cx, dy = ((k / nx) | 0) - cy; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy); let tx = Math.cos(ang), ty = Math.sin(ang);
+  const ax = G[o + 12], ay = -G[o + 13]; if (L.length < 4 || Math.abs(tx * ax + ty * ay) < 0.5) { tx = ax; ty = ay; } else if (tx * ax + ty * ay < 0) { tx = -tx; ty = -ty; }
+  const nX = side > 0 ? -ty : ty, nY = side > 0 ? tx : -tx;   // Bildschirm (y nach unten): Ufer → Fahrrinne
+  let s0 = 1e9, s1 = -1e9, n0 = 1e9, n1 = -1e9;
+  for (const k of L) { const dx = k % nx - cx, dy = ((k / nx) | 0) - cy, s_ = dx * tx + dy * ty, n_ = dx * nX + dy * nY; if (s_ < s0) s0 = s_; if (s_ > s1) s1 = s_; if (n_ < n0) n0 = n_; if (n_ > n1) n1 = n_; }
+  s0 -= 0.5; s1 += 0.5; n0 -= 0.5; n1 += 0.5;
+  return (EGEO[f] = { cx, cy, tx, ty, nX, nY, s0, s1, n0, n1, U: G[o + 8], xs: G[o + 9], two: G[o + 10] > 0.5, fs: G[o + 11] });
+}
+function fieldVel(i, j, f) {
+  const E = fieldGeom(f); if (!E || E.U <= 0.002) return null;
+  const dx = i - E.cx, dy = j - E.cy, s_ = dx * E.tx + dy * E.ty, n_ = dx * E.nX + dy * E.nY;
+  const sA = E.two ? E.s0 + E.xs * (E.s1 - E.s0) : E.s0;
+  let sc, a, nc, b, U, sg;
+  if (s_ >= sA) { sc = (sA + E.s1) / 2; a = Math.max(0.5, (E.s1 - sA) / 2); nc = (E.n0 + E.n1) / 2; b = Math.max(0.5, (E.n1 - E.n0) / 2); U = E.U; sg = 1; }
+  else { const nT = E.n0 + 0.7 * (E.n1 - E.n0); sc = (E.s0 + sA) / 2; a = Math.max(0.5, (sA - E.s0) / 2); nc = (E.n0 + nT) / 2; b = Math.max(0.5, (nT - E.n0) / 2); U = 0.35 * E.U; sg = -1; }
+  const S = (s_ - sc) / a, Nn = (n_ - nc) / b, r2 = S * S + Nn * Nn;
+  const damp = r2 <= 1 ? 1 : Math.max(0, (1.4 - r2) / 0.4); if (damp <= 0) return null;
+  const uS = sg * U * Nn * damp, uN = -sg * U * (b / a) * S * damp, cs = GRID.cs;
+  return [(uS * E.tx + uN * E.nX) / cs, (uS * E.ty + uN * E.nY) / cs, E.fs];
+}
+function vel(i, j) {   // bilinear, Zellen pro Sekunde
+  if (FID && RES.fgeo && FCELLS) {
+    const ri = Math.round(i), rj = Math.round(j), nx = GRID.nx; let k = rj * nx + ri, f = FID[k];
+    if (f < 0 && !RES.wet[k]) for (let b = -1; b <= 1 && f < 0; b++) for (let a = -1; a <= 1; a++) { const q = (rj + b) * nx + ri + a; if (q >= 0 && q < FID.length && FID[q] >= 0) { f = FID[q]; k = q; break; } }   // Bahn streift das (grob gerasterte) Ufer
+    if (f >= 0 && RES.wet[k]) { const fv = fieldVel(i, j, f); if (fv && fv[2] > 0.15) { if (fv[2] >= 0.99) return [fv[0], fv[1]]; const g = velGrid(i, j); return g ? [fv[2] * fv[0] + (1 - fv[2]) * g[0], fv[2] * fv[1] + (1 - fv[2]) * g[1]] : [fv[0], fv[1]]; } }
+  }
+  return velGrid(i, j);
+}
+function velGrid(i, j) {
+  const { nx, ny, cs } = GRID, i0 = Math.floor(i), j0 = Math.floor(j), fi = i - i0, fj = j - j0; let u = 0, v = 0, w = 0;
+  for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+    const ii = i0 + a, jj = j0 + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+    const k = jj * nx + ii; if (!RES.wet[k]) continue;
+    const ww = (a ? fi : 1 - fi) * (b ? fj : 1 - fj); u += RES.u[k] * ww; v += RES.v[k] * ww; w += ww;
+  }
+  if (w < 0.15) return null;
+  return [u / w / cs, -v / w / cs];
+}
+function clearCv() { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); }
+function sizeCv() { const s = map.getSize(), r = window.devicePixelRatio || 1; cv.width = s.x * r; cv.height = s.y * r; cv.style.width = s.x + 'px'; cv.style.height = s.y + 'px'; cv.getContext('2d').setTransform(r, 0, 0, r, 0, 0); }
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+let COL = [];
+function buildCol() {   // 6 Mischstufen Elbe→Mulde × 4 Helligkeitsstufen (langsam dunkel, schnell hell)
+  const a = hex(FARBE.E), b = hex(FARBE.M); COL = [];
+  for (let m = 0; m < 6; m++) for (let s = 0; s < 4; s++) {
+    const t = m / 5, f = 0.55 + s * 0.2, q = a.map((v, i) => Math.min(255, Math.round((v + (b[i] - v) * t) * f)));
+    COL.push(`rgb(${q[0]},${q[1]},${q[2]})`);
+  }
+  document.documentElement.style.setProperty('--elbe', FARBE.E); document.documentElement.style.setProperty('--mulde', FARBE.M);
+}
+function mixAt(i, j) { if (!RES.mix) return 0; const k = Math.round(j) * GRID.nx + Math.round(i); return RES.mix[k] || 0; }
+function anim() {
+  requestAnimationFrame(anim);
+  if (!RES || !SHOW.part || document.hidden || !GRID) return;
+  const c = cv.getContext('2d'), s = map.getSize();
+  c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,0.06)'; c.fillRect(0, 0, s.x, s.y); c.globalCompositeOperation = 'source-over';
+  // affine Abbildung Rasterzelle → Bildschirm
+  const g = GRID.g, o = map.latLngToContainerPoint(g.ll(0, 0)), ax = map.latLngToContainerPoint(g.ll(100, 0)), ay = map.latLngToContainerPoint(g.ll(0, 100));
+  const A = [(ax.x - o.x) / 100, (ax.y - o.y) / 100, (ay.x - o.x) / 100, (ay.y - o.y) / 100];
+  const dt = (+$('#pS').value) / 60, zoomW = Math.max(1.1, Math.min(2.6, A[0] * 0.3));
+  c.lineWidth = zoomW; c.lineCap = 'round';
+  const buckets = COL.map(() => []);
+  for (const p of parts) {
+    const vv = vel(p.i, p.j);
+    if (!vv || p.age++ > p.life || p.st > 25) { spawn(p); continue; }
+    if (Math.hypot(vv[0], vv[1]) * dt < 0.004) p.st++; else p.st = 0;   // im Totwasser hängengeblieben → neu starten
+    let i1 = p.i + vv[0] * dt, j1 = p.j + vv[1] * dt;
+    if (RES.fld) { const kk = Math.round(p.j) * GRID.nx + Math.round(p.i); if (RES.fld[kk] === 3) { const sp0 = Math.hypot(vv[0], vv[1]) * dt; i1 += (Math.random() - 0.5) * 1.6 * sp0; j1 += (Math.random() - 0.5) * 1.6 * sp0; } }   // Mischungsschicht an der Kopflinie
+    const sp = Math.hypot(vv[0], vv[1]) * GRID.cs, b = Math.min(5, Math.round(mixAt(p.i, p.j) * 5)) * 4 + Math.min(3, Math.floor(sp / 0.45));
+    const x0 = o.x + A[0] * p.i + A[2] * p.j, y0 = o.y + A[1] * p.i + A[3] * p.j, x1 = o.x + A[0] * i1 + A[2] * j1, y1 = o.y + A[1] * i1 + A[3] * j1;
+    if (x1 > -20 && y1 > -20 && x1 < s.x + 20 && y1 < s.y + 20) buckets[b].push(x0, y0, x1, y1);
+    p.i = i1; p.j = j1;
+  }
+  buckets.forEach((L_, b) => { if (!L_.length) return; c.strokeStyle = COL[b]; c.beginPath(); for (let a = 0; a < L_.length; a += 4) { c.moveTo(L_[a], L_[a + 1]); c.lineTo(L_[a + 2], L_[a + 3]); } c.stroke(); });
+}
+map.on('movestart zoomstart', clearCv); map.on('zoomend', () => { if (RES) drawHot(); }); map.on('moveend zoomend', () => { viewBox(); resetParticles(); }); map.on('resize', () => { sizeCv(); clearCv(); });
+
+/* ================================================================ Farbflächen */
+const RASTER = {
+  aus: { n: 'keine' },
+  v: { n: 'Geschwindigkeit (m/s)', lo: 0, hi: 2, f: k => SPD[k], pal: 'flow' },
+  mix: { n: 'Elbe/Mulde-Mischung (Anteil Mulde)', lo: 0, hi: 1, f: k => RES.mix ? RES.mix[k] : 0, pal: 'mix' },
+  h: { n: 'Tiefe – Modell (m)', lo: 0, hi: 6, f: k => RES.h[k], pal: 'depth' },
+  th: { n: 'Sohlbelastung (Shields θ/θc)', lo: 0, hi: 3, f: k => RES.theta[k] / P.thetaC, pal: 'heat' },
+  rate: { n: 'Tendenz (cm/Tag)', lo: -8, hi: 8, f: k => RES.rate[k] * 100, pal: 'div' },
+  dz: { n: 'Prognose Δ Sohle (m)', lo: -0.8, hi: 0.8, f: k => PROG ? PROG.dz[k] : 0, pal: 'div', need: 'prog' },
+  diff: { n: 'Änderung ggü. Mittelwasser (cm/Tag)', lo: -8, hi: 8, f: k => PROG ? PROG.diff[k] * 100 : 0, pal: 'div', need: 'prog' },
+  aue: { n: 'Überflutung: Wassertiefe auf der Aue (m)', lo: 0, hi: 4, f: k => RES.flood && RES.flood[k] ? RES.h[k] : NaN, pal: 'depth', need: 'ter' },
+  flut: { n: 'Überflutet ab Pegel Dessau (cm)', lo: 300, hi: 760, f: k => NEED && NEED[k] < 7 && NEED[k] > -5 ? CFG.MW + NEED[k] * 100 : NaN, pal: 'flood', all: true, need: 'ter' },
+  bew: { n: 'Bewuchs aus DOM − DGM', lo: 0, hi: 3, f: k => GRID.ter && GRID.ter.veg[k] ? GRID.ter.veg[k] : NaN, pal: 'veg', all: true, need: 'ter' }
+};
+function pal(name, x) {   // x 0..1 → [r,g,b,a]
+  const ramp = (stops, x) => { const n = stops.length - 1, s = Math.min(n - 1, Math.floor(x * n)), f = x * n - s, a = stops[s], b = stops[s + 1]; return a.map((v, i) => v + (b[i] - v) * f); };
+  if (name === 'mix') { const a = hex(FARBE.E), b = hex(FARBE.M); return a.map((v, i) => v + (b[i] - v) * x).concat([215]); }
+  if (name === 'flow') return ramp([[20, 50, 90, 150], [40, 140, 190, 190], [120, 220, 230, 210], [250, 230, 120, 225], [240, 90, 60, 235]], x);
+  if (name === 'depth') return ramp([[230, 214, 150, 200], [120, 200, 220, 190], [40, 120, 190, 200], [15, 45, 110, 215]], x);
+  if (name === 'flood') return ramp([[200, 40, 60, 210], [240, 150, 60, 200], [240, 220, 110, 185], [120, 200, 230, 170], [60, 110, 200, 160]], x);
+  if (name === 'veg') return x < 0.4 ? [200, 190, 110, 150] : x < 0.7 ? [120, 170, 80, 180] : [30, 110, 50, 210];
+  if (name === 'heat') return ramp([[30, 60, 90, 120], [90, 160, 120, 190], [240, 210, 90, 215], [235, 80, 50, 235]], x);
+  // divergierend: Erosion rot ← 0 → Ablagerung sand
+  return x < 0.5 ? ramp([[230, 60, 40, 235], [240, 140, 110, 150], [30, 50, 70, 0]], x * 2) : ramp([[30, 50, 70, 0], [235, 210, 140, 160], [245, 200, 90, 235]], (x - 0.5) * 2);
+}
+function drawRaster() {
+  if (LY.raster) { map.removeLayer(LY.raster); LY.raster = null; }
+  const R = RASTER[SHOW.raster]; legend(R);
+  if (!RES || !R || !R.f || (R.need === 'prog' && !PROG)) return;
+  if (R.need === 'ter' && !GRID.ter) { toast('Dafür fehlt das Geländemodell (in der Seekoje die Action „Gelände Dessau“ starten).', 6000); return; }
+  const { nx, ny } = GRID, c = el('canvas', { width: nx, height: ny }), x = c.getContext('2d'), im = x.createImageData(nx, ny), d = im.data;
+  for (let k = 0; k < nx * ny; k++) {
+    if (!R.all && !RES.wet[k]) continue;
+    const fv = R.f(k); if (!isFinite(fv)) continue;
+    const t = Math.max(0, Math.min(1, (fv - R.lo) / (R.hi - R.lo))), q = pal(R.pal, t);
+    d[k * 4] = q[0]; d[k * 4 + 1] = q[1]; d[k * 4 + 2] = q[2]; d[k * 4 + 3] = q[3];
+  }
+  x.putImageData(im, 0, 0);
+  const g = GRID.g;
+  LY.raster = L.imageOverlay(c.toDataURL(), [[g.S, g.W], [g.N, g.E]], { opacity: 0.85, interactive: false }).addTo(map);
+}
+let shoreLy = null;
+function drawShore() {
+  if (shoreLy) { map.removeLayer(shoreLy); shoreLy = null; }
+  if (!DGM || !RES || !RES.wse || !SHOW.ufer || map.getZoom() < 14) return;
+  const sz = map.getSize(), st = map.getZoom() >= 17 ? 1 : 2, w = Math.ceil(sz.x / st), h = Math.ceil(sz.y / st);
+  const c = el('canvas', { width: w, height: h }), x = c.getContext('2d'), im = x.createImageData(w, h), d = im.data, A = gridUTM(GRID.g);
+  const ll0 = map.containerPointToLatLng({ x: 0, y: 0 }), ll1 = map.containerPointToLatLng({ x: sz.x, y: sz.y });
+  const wet = new Uint8Array(w * h);
+  for (let py = 0; py < h; py++) for (let px_ = 0; px_ < w; px_++) {
+    const lat = ll0.lat + (ll1.lat - ll0.lat) * (py + 0.5) / h, lon = ll0.lng + (ll1.lng - ll0.lng) * (px_ + 0.5) / w;
+    const [fi, fj] = GRID.g.px(lon, lat), i = Math.floor(fi), j = Math.floor(fj);
+    if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.ny) continue;
+    const H = RES.wse[j * GRID.nx + i]; if (!isFinite(H)) continue;
+    const [E, N] = A(fi - 0.5, fj - 0.5), z = dgmAt(E, N);
+    if (isFinite(z) && z < H) wet[py * w + px_] = 1 + Math.min(254, Math.round((H - z) * 40));
+  }
+  for (let k = 0; k < w * h; k++) {
+    if (!wet[k]) continue; const i = k % w;
+    const edge = (i > 0 && !wet[k - 1]) || (i < w - 1 && !wet[k + 1]) || (k >= w && !wet[k - w]) || (k + w < w * h && !wet[k + w]);
+    if (edge) { d[k * 4] = 200; d[k * 4 + 1] = 245; d[k * 4 + 2] = 255; d[k * 4 + 3] = 255; }
+    else { const t = Math.min(1, wet[k] / 160); d[k * 4] = 30 - 15 * t; d[k * 4 + 1] = 90 - 50 * t; d[k * 4 + 2] = 130 - 40 * t; d[k * 4 + 3] = 150; }
+  }
+  x.putImageData(im, 0, 0);
+  shoreLy = L.imageOverlay(c.toDataURL(), [[ll1.lat, ll0.lng], [ll0.lat, ll1.lng]], { interactive: false }).addTo(map);
+}
+map.on('moveend', () => { if (DGM) drawShore(); });
+// Niedrigwasser: trocken fallende Flächen (Sand), freie Buhnen (Stein)
+let dryLy = null;
+function drawDry() {
+  if (dryLy) { map.removeLayer(dryLy); dryLy = null; }
+  if (!RES || !RES.dry || !SHOW.dry) return;
+  const { nx, ny } = GRID, c = el('canvas', { width: nx, height: ny }), x = c.getContext('2d'), im = x.createImageData(nx, ny), d = im.data; let n = 0;
+  const C = [null, [246, 226, 160, 235], [232, 200, 110, 235], [150, 150, 150, 245]];
+  for (let k = 0; k < nx * ny; k++) { const q = C[RES.dry[k]]; if (!q) continue; d.set(q, k * 4); n++; }
+  if (!n) return;
+  x.putImageData(im, 0, 0); const g = GRID.g;
+  dryLy = L.imageOverlay(c.toDataURL(), [[g.S, g.W], [g.N, g.E]], { opacity: 1, interactive: false }).addTo(map);
+}
+function legend(R) {
+  const lg = $('#legend');
+  if (!R || !R.f) { lg.style.display = 'none'; return; }
+  const st = []; for (let a = 0; a <= 10; a++) { const q = pal(R.pal, a / 10); st.push(`rgba(${q[0] | 0},${q[1] | 0},${q[2] | 0},${Math.max(q[3], 120) / 255}) ${a * 10}%`); }
+  lg.innerHTML = `<div>${R.n}</div><div class="bar" style="background:linear-gradient(90deg,${st.join(',')})"></div><div class="lr"><span>${fmt(R.lo, R.lo % 1 ? 1 : 0)}</span><span>${R.pal === 'div' ? 'Kolk ◂ ▸ Bank' : R.pal === 'veg' ? 'Sträucher · Gebüsch · Wald' : R.pal === 'flood' ? 'früh ◂ ▸ spät' : ''}</span><span>${fmt(R.hi, R.hi % 1 ? 1 : 0)}</span></div>`;
+  lg.style.display = 'block'; posLegend();
+}
+function posLegend() { const sh = $('#sheet').getBoundingClientRect(); $('#legend').style.bottom = (window.innerHeight - sh.top + 8) + 'px'; }
+
+/* ================================================================ Marker */
+const llOf = (i, j) => GRID.g.ll(i, j);
+const artCol = a => /Wehr/.test(a) ? '#ff3d2e' : /Buhnen/.test(a) ? '#ff7a45' : /Mündung/.test(a) ? '#ff9a3d' : '#ff6a4d';
+function hotList() {
+  if (kMode === 'prognose' && PROG) return { k: PROG.hot.kolke, b: PROG.hot.baenke, unit: 'm', scale: 1 };
+  return { k: RES.hot.kolke, b: RES.hot.baenke, unit: 'cm/Tag', scale: 100 };
+}
+function drawHot() {
+  LY.hot.clearLayers(); if (!RES || !SHOW.hot) return;
+  const H = hotList();
+  const nMax = map.getZoom() < 15 ? 8 : 15;
+  H.k.slice(0, nMax).forEach((h, n) => {
+    const m = L.circleMarker(llOf(h.i, h.j), { radius: (map.getZoom() < 15 ? 4 : 6) + Math.min(map.getZoom() < 15 ? 5 : 10, Math.sqrt(h.area) / 30), color: '#fff', weight: 1.5, fillColor: artCol(h.art), fillOpacity: 0.85 })
+      .bindTooltip(`K${n + 1} ${h.art}`, { direction: 'top' }).on('click', () => openHot(h, 'Kolk', n)); LY.hot.addLayer(m);
+  });
+  H.b.slice(0, nMax).forEach((h, n) => {
+    const m = L.circleMarker(llOf(h.i, h.j), { radius: (map.getZoom() < 15 ? 4 : 6) + Math.min(map.getZoom() < 15 ? 5 : 10, Math.sqrt(h.area) / 30), color: '#5a4a1c', weight: 1.5, fillColor: h.trocken ? '#fff2b0' : '#e8c66a', fillOpacity: 0.9 })
+      .bindTooltip(`B${n + 1} ${h.art}`, { direction: 'top' }).on('click', () => openHot(h, 'Bank', n)); LY.hot.addLayer(m);
+  });
+}
+function openHot(h, typ, n) {
+  const H = hotList(), k = h.pk;
+  L.popup().setLatLng(llOf(h.i, h.j)).setContent(`<b>${typ === 'Kolk' ? 'K' : 'B'}${n + 1} · ${h.art}</b><br>${typ === 'Kolk' ? 'Ausräumung' : 'Ablagerung'}: ${fmt(Math.abs(h.peak) * H.scale, H.scale === 1 ? 2 : 1)} ${H.unit}<br>Fläche ≈ ${fmt(h.area / 1e4, 2)} ha · Modelltiefe min. ${fmt(h.hmin, 1)} m${h.trocken ? '<br><b>fällt bei diesem Pegel fast trocken</b>' : ''}<br>${cellText(k)}`).openOn(map);
+}
+function drawWirbel() {
+  LY.wirb.clearLayers(); if (!RES || !SHOW.wirb) return;
+  RES.marks.slice(0, 40).forEach((w, n) => {
+    const ic = L.divIcon({ className: '', html: `<span class="wb ${w.sinn === 'ccw' ? 'ccw' : ''}">${w.sinn === 'cw' ? '↻' : '↺'}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+    LY.wirb.addLayer(L.marker(llOf(w.i, w.j), { icon: ic }).bindTooltip(`${w.art} · ${fmt(w.v, 2)} m/s`).on('click', () => openWirbel(w, n)));
+  });
+}
+function openWirbel(w, n) {
+  L.popup().setLatLng(llOf(w.i, w.j)).setContent(`<b>W${n + 1} · ${w.art}</b><br>Drehsinn: ${w.sinn === 'cw' ? 'im Uhrzeigersinn ↻' : 'gegen den Uhrzeigersinn ↺'}<br>Walze bis ca. ${fmt(w.v, 2)} m/s (Stromstrich ${fmt(w.uMain, 2)} m/s)<br>Größe ≈ ${fmt(w.area / 1e4, 2)} ha`).openOn(map);
+}
+/* Landschaft aus der Seekoje (Revier „dessau“): Flächen und Linien in Metern ab der Südwest-Ecke (UTM 33) → Bild unter dem Wasser */
+const LAND_COL = { forest: '#18301f', scrub: '#22402a', grass: '#2a4a33', wetland: '#24443e', farmland: '#4a4433', beach: '#6e6447', urban: '#3a3f47', building: '#5a606b', harbor: '#444a52', water: '#12263a', road: '#77808c', path: '#56606a', rail: '#8a7f9a' };
+async function loadLandscape() {
+  if (LY.land) { map.removeLayer(LY.land); LY.land = null; }
+  if (!SHOW.land) return;
+  if (CFG.landPNG) { LY.land = L.imageOverlay(CFG.landPNG, CFG.landBounds, { opacity: 1, interactive: false }).addTo(map); LY.land.bringToBack(); return; }
+  try {
+    const [rv, um] = await Promise.all([fetch(CFG.seekoje).then(r => r.ok ? r.json() : null), fetch(CFG.seekojeUmg).then(r => r.ok ? r.json() : null)]);
+    if (!rv || !um || !(um.features || []).length) { CFG.landInfo = 'Seekoje-Landschaft nicht gefunden (Revier „dessau“ in der Seekoje bauen)'; return; }
+    if (!window.proj4) await new Promise((ok, no) => document.head.append(el('script', { src: 'https://unpkg.com/proj4@2.11.0/dist/proj4.js', onload: ok, onerror: no })));
+    const pr = proj4('+proj=utm +zone=33 +ellps=GRS80 +units=m +no_defs', 'WGS84'), o = rv.origin_utm;
+    const g = makeGrid(4), c = el('canvas', { width: g.nx, height: g.ny }), x = c.getContext('2d');
+    const P2 = (fx, fy) => { const [lo, la] = pr.forward([fx + o.x, fy + o.y]); return g.px(lo, la); };
+    const path = flat => { for (let a = 0; a < flat.length; a += 2) { const [u, v] = P2(flat[a], flat[a + 1]); a ? x.lineTo(u, v) : x.moveTo(u, v); } };
+    const order = ['farmland', 'grass', 'wetland', 'scrub', 'forest', 'beach', 'urban', 'harbor', 'water', 'building'];
+    const fs = um.features.filter(f => f.t === 'P' && LAND_COL[f.c]).sort((a, b) => order.indexOf(a.c) - order.indexOf(b.c));
+    for (const f of fs) { x.fillStyle = LAND_COL[f.c]; x.beginPath(); for (const ring of f.g) { path(ring); x.closePath(); } x.fill('evenodd'); }
+    x.lineCap = 'round';
+    for (const f of um.features) if (f.t === 'L' && (f.c === 'road' || f.c === 'path' || f.c === 'rail')) {
+      x.strokeStyle = LAND_COL[f.c]; x.lineWidth = f.c === 'road' ? (/motorway|trunk|primary/.test(f.s || '') ? 3.5 : 2) : 1; x.beginPath(); path(f.g); x.stroke();
+    }
+    LY.land = L.imageOverlay(c.toDataURL(), [[g.S, g.W], [g.N, g.E]], { opacity: 1, interactive: false }).addTo(map); LY.land.bringToBack();
+    CFG.landInfo = `Seekoje-Landschaft: ${um.features.length} Objekte`;
+  } catch (e) { CFG.landInfo = 'Seekoje-Landschaft nicht ladbar: ' + e.message; }
+}
+function drawBauwerke(D) {
+  LY.bauw.clearLayers();
+  for (const gr of D.groynes) LY.bauw.addLayer(L.polyline(gr.g.map(p => [p.lat, p.lon]), { color: gr.pier ? '#bbb' : '#ffb347', weight: 3, interactive: false }));
+  for (const w of D.weirs) LY.bauw.addLayer(w.length > 1 ? L.polyline(w.map(p => [p.lat, p.lon]), { color: '#ff3d2e', weight: 4 }).bindTooltip('Wehr') : L.circleMarker([w[0].lat, w[0].lon], { radius: 5, color: '#ff3d2e' }).bindTooltip('Wehr'));
+  LY.namen.clearLayers();
+  const seen = new Set();
+  for (const n of NAMED) { if (seen.has(n.name)) continue; seen.add(n.name); LY.namen.addLayer(L.marker([n.lat, n.lon], { opacity: 0, interactive: false, icon: L.divIcon({ className: '', iconSize: [1, 1] }) }).bindTooltip(n.name, { permanent: true, className: 'nm', direction: 'center' })); }
+}
+
+/* ================================================================ Antippen: Werte an der Stelle */
+const himm = d => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
+function cellAt(ll) { const g = GRID.g, [a, b] = g.px(ll.lng, ll.lat), i = Math.floor(a), j = Math.floor(b); if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.ny) return -1; return j * GRID.nx + i; }
+const VEGN = ['Wiese/Acker', 'Sträucher/Röhricht', 'Gebüsch', 'Wald/Bäume'];
+function cellText(k) {
+  if (k >= 0 && RES && RES.dry && RES.dry[k]) return RES.dry[k] === 3 ? 'Buhne liegt bei diesem Pegel frei' : RES.dry[k] === 2 ? 'Buhnenfeld fällt hier trocken (Sand/Schlick)' : 'Sandbank / Uferstreifen fällt hier trocken';
+  if (k < 0 || !RES || !RES.wet[k]) {
+    if (k >= 0 && GRID.ter && isFinite(GRID.ter.z[k])) { const nd = NEED ? NEED[k] : NaN; return `Gelände ${fmt(GRID.ter.z[k], 2)} m NHN · Bewuchs: ${VEGN[GRID.ter.veg[k]]}<br>${isFinite(nd) && nd < 7 ? `überflutet ab Pegel Dessau ≈ ${fmt(CFG.MW + nd * 100, 0)} cm` : 'auch bei HHW 2013 nicht mit dem Fluss verbunden (Deich/Hochlage)'}`; }
+    return 'kein berechnetes Wasser';
+  }
+  if (RES.flood && RES.flood[k]) { const s = Math.hypot(RES.u[k], RES.v[k]); return `<b>überflutete Aue</b> · Wassertiefe ${fmt(RES.h[k], 2)} m · Strömung ${fmt(s, 2)} m/s nach ${himm(Math.atan2(RES.u[k], RES.v[k]) * 180 / Math.PI)}<br>Bewuchs: ${VEGN[GRID.ter.veg[k]]} (Manning n ${fmt([P.nWiese, P.nStrauch, P.nGebuesch, P.nWald][GRID.ter.veg[k]], 3)}) · Gelände ${fmt(GRID.ter.z[k], 2)} m NHN`; }
+  const u = RES.u[k], v = RES.v[k], s = Math.hypot(u, v), h = RES.h[k], dir = Math.atan2(u, v) * 180 / Math.PI, Fr = s / Math.sqrt(9.81 * Math.max(h, 0.05));
+  const th = RES.theta[k] / P.thetaC;
+  const tq = DGM && GRID.zbed && isFinite(GRID.zbed[k]) ? 'gemessen' : 'Modell';
+  return `Tiefe (${tq}) ${fmt(h, 1)} m${RES.wse && isFinite(RES.wse[k]) ? ` · Wasserspiegel ${fmt(RES.wse[k], 2)} m NHN` : ''} · Strömung ${fmt(s, 2)} m/s (${fmt(s * 3.6, 1)} km/h) nach ${himm(dir)}<br>Froude ${fmt(Fr, 2)} · Sohle ${th < 1 ? 'in Ruhe' : th < 2 ? 'Sand wandert' : 'stark belastet'} (θ/θc ${fmt(th, 1)})<br>Tendenz ${fmt(RES.rate[k] * 100, 1)} cm/Tag${RES.fld && RES.fld[k] ? ` · <b>${['', 'Buhnenfeld (Hauptwalze)', 'Buhnenfeld (Nebenwalze)', 'Mischungsschicht an der Buhnenkopflinie'][RES.fld[k]]}</b>` : RES.zone[k] ? ' · <b>Kehrwasser</b>' : ''}${RES.mix ? `<br>Wasser: ${fmt((1 - RES.mix[k]) * 100, 0)} % Elbe · ${fmt(RES.mix[k] * 100, 0)} % Mulde` : ''}${PROG ? `<br>Prognose ${PROG.days} T: ${fmt(PROG.dz[k] * 100, 0)} cm` : ''}`;
+}
+let measPts = [], measOn = false;
+map.on('click', e => {
+  if (measOn) {
+    measPts.push(e.latlng); LY.meas.clearLayers();
+    LY.meas.addLayer(L.polyline(measPts, { color: '#ffd76a', weight: 3, dashArray: '6 6' }));
+    let d = 0; for (let a = 1; a < measPts.length; a++) d += map.distance(measPts[a - 1], measPts[a]);
+    measPts.forEach(p => LY.meas.addLayer(L.circleMarker(p, { radius: 4, color: '#ffd76a' })));
+    if (measPts.length > 1) toast(`Strecke ${d < 1000 ? fmt(d, 0) + ' m' : fmt(d / 1000, 2) + ' km'}`);
+    return;
+  }
+  if (!RES) return;
+  L.popup().setLatLng(e.latlng).setContent(cellText(cellAt(e.latlng))).openOn(map);
+});
+
+/* ================================================================ Pegel */
+async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw Error(r.status); return r.json(); }
+async function loadPegel() {
+  const out = {};
+  await Promise.all(Object.entries(CFG.st).map(async ([n, id]) => {
+    try {
+      const s = await getJSON(`${CFG.pegel}${id}.json?includeTimeseries=true&includeCurrentMeasurement=true&includeCharacteristicValues=true`);
+      const ts = {}; for (const t of s.timeseries || []) ts[t.shortname] = t;
+      out[n] = { km: s.km, lat: s.latitude, lon: s.longitude, W: ts.W && ts.W.currentMeasurement, Q: ts.Q && ts.Q.currentMeasurement, cv: ts.W ? (ts.W.characteristicValues || []) : [], hasWV: !!ts.WV };
+    } catch (e) { out[n] = { err: String(e) }; }
+  }));
+  LIVE = out; ls.set('live', { t: Date.now(), LIVE });
+  try { const h = await getJSON(`${CFG.pegel}${CFG.st.DESSAU}/W/measurements.json?start=P30D`); LIVE.hist = h; } catch (e) {}
+  for (const n of ['DESSAU', 'ROSSLAU']) if (LIVE[n] && LIVE[n].hasWV) { try { LIVE.fc = { st: n, d: await getJSON(`${CFG.pegel}${CFG.st[n]}/WV/measurements.json`) }; break; } catch (e) {} }
+  return LIVE;
+}
+const wmFromQ = QM => Math.round(100 * P.muldeD * (Math.pow(Math.max(5, QM) / CFG.MQmulde, 0.35) - 1));   // Modell: Mulde-Wasserstand zum Mittel
+const qRating = W => CFG.MQ * Math.pow(Math.max(5, W + 30) / (CFG.MW + 30), 1.6);      // Modell-Abflusskurve Dessau
+function liveSzen() {
+  const d = LIVE.DESSAU && LIVE.DESSAU.W;
+  if (!d) return null;
+  const W = d.value, qV = LIVE.VOCKERODE && LIVE.VOCKERODE.Q ? LIVE.VOCKERODE.Q.value : null, qA = LIVE.AKEN && LIVE.AKEN.Q ? LIVE.AKEN.Q.value : null;
+  let QE, QM;
+  if (qV != null && qA != null) { QE = qV; QM = Math.max(5, qA - qV); }
+  else { const Qt = qA != null ? qA : qRating(W); QM = Math.max(5, Qt * 0.17); QE = Qt - QM; }
+  return { W: Math.round(W), QE: Math.round(QE), QM: Math.round(QM), WM: wmFromQ(QM), src: 'live', t: d.timestamp };
+}
+function pegelCard() {
+  const d = LIVE.DESSAU && LIVE.DESSAU.W;
+  const qt = SZ.QE + SZ.QM;
+  $('#pcB').textContent = `${fmt(SZ.W, 0)} cm · ${fmt(qt, 0)} m³/s`;
+  const st = SZ.W < CFG.MNW ? 'Niedrigwasser' : SZ.W < CFG.MW - 40 ? 'unter Mittel' : SZ.W <= CFG.MW + 60 ? 'Mittelwasser' : SZ.W < CFG.MHW ? 'erhöht' : 'Hochwasser';
+  $('#pcS').textContent = `Elbe Dessau · ${SZ.src === 'live' ? 'live' : SZ.src === 'fc' ? 'Vorhersage' : 'Szenario'} · ${st} · Mulde ${(SZ.WM || 0) >= 0 ? '+' : ''}${SZ.WM || 0} cm`;
+  const tr = d && SZ.src === 'live' ? d.trend : 0;
+  $('#pcDial').textContent = tr > 0 ? '↗' : tr < 0 ? '↘' : '≈';
+}
+function pegelPane() {
+  const rows = [['ROSSLAU', 'Roßlau (Elbe-km 257,8)'], ['DESSAU', 'Dessau (km 261,2)'], ['VOCKERODE', 'Vockerode (km 245,6)'], ['AKEN', 'Aken (km 274,8)']];
+  const tb = el('table'); tb.innerHTML = '<tr><th>Pegel</th><th>W</th><th>Q</th><th>Stand</th></tr>';
+  for (const [n, lab] of rows) {
+    const s = LIVE[n] || {}, W = s.W, Q = s.Q;
+    const cvs = {}; (s.cv || []).forEach(c => cvs[c.shortname] = c.value);
+    let bar = '';
+    if (W && cvs.MNW && cvs.MHW) { const x = Math.max(0, Math.min(1, (W.value - cvs.MNW * 0.5) / (cvs.MHW * 1.15 - cvs.MNW * 0.5))); bar = `<div class="lvl"><i style="left:${x * 100}%"></i></div><span class="mut">MNW ${cvs.MNW} · MW ${cvs.MW} · MHW ${cvs.MHW}</span>`; }
+    const tr = W ? (W.trend > 0 ? ' ↗' : W.trend < 0 ? ' ↘' : ' →') : '';
+    const tm = (W || Q) ? new Date((W || Q).timestamp).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : (s.err ? 'nicht erreichbar' : '–');
+    const r = el('tr'); r.innerHTML = `<td>${lab}${bar}</td><td>${W ? fmt(W.value, 0) + ' cm' + tr : '–'}</td><td>${Q ? fmt(Q.value, 0) + ' m³/s' : '–'}</td><td class="mut">${tm}</td>`; tb.append(r);
+    if (s.lat && SHOW.pegel && !LY.pegel['_' + n]) { LY.pegel['_' + n] = 1; LY.pegel.addLayer(L.circleMarker([s.lat, s.lon], { radius: 6, color: '#fff', fillColor: '#2b6f86', fillOpacity: 1, weight: 2 }).bindTooltip(`Pegel ${lab}${W ? ': ' + W.value + ' cm' : ''}`)); }
+  }
+  $('#pegTab').replaceChildren(tb);
+  // Verlauf 30 Tage
+  const c = $('#spark'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
+  const H = LIVE.hist || [];
+  if (H.length > 2) {
+    const vals = H.map(m => m.value), lo = Math.min(...vals, CFG.MNW) - 10, hi = Math.max(...vals, CFG.MW) + 10, X = i => i / (H.length - 1) * c.width, Y = v => c.height - (v - lo) / (hi - lo) * (c.height - 20) - 10;
+    x.strokeStyle = '#ffffff30'; x.setLineDash([6, 6]); x.beginPath(); x.moveTo(0, Y(CFG.MW)); x.lineTo(c.width, Y(CFG.MW)); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#9fb6c6'; x.font = '20px system-ui'; x.fillText('MW 187', 6, Y(CFG.MW) - 4);
+    x.strokeStyle = '#5fd4f5'; x.lineWidth = 3; x.beginPath(); H.forEach((m, i) => i ? x.lineTo(X(i), Y(m.value)) : x.moveTo(X(i), Y(m.value))); x.stroke();
+    x.fillText(`Dessau, 30 Tage: ${fmt(Math.min(...vals), 0)}–${fmt(Math.max(...vals), 0)} cm`, 6, 22);
+  } else { x.fillStyle = '#9fb6c6'; x.font = '22px system-ui'; x.fillText('Kein Verlauf geladen', 10, 40); }
+  // Vorhersage
+  const fb = $('#fcBox'); fb.replaceChildren();
+  const sel = $('#pSrc'); [...sel.querySelectorAll('option.fc')].forEach(o => o.remove());
+  if (LIVE.fc && LIVE.fc.d && LIVE.fc.d.length) {
+    const byDay = {}; for (const m of LIVE.fc.d) { const d = new Date(m.timestamp), key = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }); if (d.getHours() === 12 || !byDay[key]) byDay[key] = m.value; }
+    fb.append(el('h3', { textContent: `Vorhersage (${LIVE.fc.st === 'DESSAU' ? 'Dessau' : 'Roßlau'}, WSV)` }));
+    const row = el('div', { className: 'row' });
+    Object.entries(byDay).forEach(([d, v]) => { row.append(el('button', { className: 'btn alt', textContent: `${d}: ${fmt(v, 0)} cm`, onclick: () => { setSzen({ W: Math.round(v), src: 'fc' }, true); compute(); } })); sel.append(el('option', { className: 'fc', value: 'fc:' + v, textContent: `Vorhersage ${d} (${fmt(v, 0)} cm)` })); });
+    fb.append(row);
+  }
+}
+function setSzen(o, couple) {
+  Object.assign(SZ, o);
+  const kop = $('#koppeln').checked;
+  if (couple && kop && o.W != null && o.QE == null) { const Qt = qRating(SZ.W), sh = SZ.QM / Math.max(1, SZ.QE + SZ.QM) || 0.17; SZ.QM = Math.round(Qt * sh); SZ.QE = Math.round(Qt - SZ.QM); }
+  if (kop && o.WM == null && (o.QM != null || couple)) SZ.WM = wmFromQ(SZ.QM);
+  ls.set('szen', SZ); szenUI(); pegelCard();
+}
+function szenUI() {
+  $('#sW').value = SZ.W; $('#sQE').value = SZ.QE; $('#sQM').value = SZ.QM; $('#sWM').value = SZ.WM || 0;
+  $('#vW').textContent = SZ.W + ' cm'; $('#vQE').textContent = SZ.QE + ' m³/s'; $('#vQM').textContent = SZ.QM + ' m³/s'; $('#vWM').textContent = (SZ.WM >= 0 ? '+' : '') + (SZ.WM || 0) + ' cm';
+  $('#hwWarn').innerHTML = SZ.W > CFG.MHW - 40 ? (TER ? '<div class="warn">Hochwasser: Die Elbkoje flutet die Aue nach dem Geländemodell (nur mit Verbindung zum Fluss, Deiche halten) und lässt das Wasser je nach Bewuchs schneller oder langsamer über die Vorländer fließen. Farbfläche „Überflutung“ zeigt die Wassertiefe auf der Aue.</div>' : '<div class="warn">Ab etwa Mittelhochwasser fließt ein Teil des Wassers über die Vorländer. Ohne Geländemodell rechnet die Elbkoje nur im Flussschlauch – Geschwindigkeiten und Kolke sind dann überschätzt.</div>') : SZ.W < CFG.MNW + 20 ? '<div class="warn">Niedrigwasser: Buhnenfelder und Gleithänge fallen trocken, flache Stellen siehst du als helle Bänke.</div>' : '';
+}
+
+/* ================================================================ Panels */
+const TABS = [['uebersicht', 'Übersicht'], ['stroemung', 'Strömung'], ['kolke', 'Kolke & Bänke'], ['wirbel', 'Wirbel'], ['pegel', 'Pegel'], ['prognose', 'Prognose'], ['modell', 'Modell'], ['info', 'Info']];
+function tab(t) { document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.t === t)); ls.set('tab', t); }
+TABS.forEach(([t, n]) => { const b = el('button', { textContent: n, onclick: () => tab(t) }); b.dataset.t = t; $('#tabs').append(b); });
+function itemHot(h, n, typ, H) {
+  const d = el('div', { className: 'item' });
+  d.innerHTML = `<span class="dot" style="background:${typ === 'K' ? artCol(h.art) : h.trocken ? '#fff2b0' : '#e8c66a'}"></span><div><b>${typ}${n + 1} · ${h.art}</b><span class="mut">${typ === 'K' ? 'Ausräumung' : 'Ablagerung'} ${fmt(Math.abs(h.peak) * H.scale, H.scale === 1 ? 2 : 1)} ${H.unit} · ${fmt(h.area / 1e4, 2)} ha · Tiefe min. ${fmt(h.hmin, 1)} m${h.trocken ? ' · fällt fast trocken' : ''}</span></div>`;
+  d.onclick = () => { map.setView(llOf(h.i, h.j), Math.max(map.getZoom(), 16)); openHot(h, typ === 'K' ? 'Kolk' : 'Bank', n); };
+  return d;
+}
+function itemW(w, n) {
+  const d = el('div', { className: 'item' });
+  d.innerHTML = `<span class="wb ${w.sinn === 'ccw' ? 'ccw' : ''}" style="font-size:20px">${w.sinn === 'cw' ? '↻' : '↺'}</span><div><b>W${n + 1} · ${w.art}</b><span class="mut">bis ${fmt(w.v, 2)} m/s · ${fmt(w.area / 1e4, 2)} ha · ${w.sinn === 'cw' ? 'Uhrzeigersinn' : 'gegen Uhrzeigersinn'}</span></div>`;
+  d.onclick = () => { map.setView(llOf(w.i, w.j), Math.max(map.getZoom(), 16)); openWirbel(w, n); };
+  return d;
+}
+function fillPanes() {
+  if (!RES) return;
+  const st = RES.stats || {}, H = hotList(), qt = SZ.QE + SZ.QM;
+  $('#sumKV').innerHTML = `<span>Pegel Dessau</span><b>${SZ.W} cm (${SZ.W - CFG.MW >= 0 ? '+' : ''}${SZ.W - CFG.MW} cm zu MW)</b><span>Abfluss</span><b>Elbe ${SZ.QE} + Mulde ${SZ.QM} = ${qt} m³/s</b><span>Nasse Fläche</span><b>${fmt(st.nass, 2)} km²</b><span>Mittlere Tiefe</span><b>${fmt(st.hMittel, 1)} m (${DGM ? 'DGM-W-Sohle' : 'Modell'})</b><span>Größte Strömung</span><b>${fmt(st.vmax, 2)} m/s</b>`;
+  $('#sumHW').innerHTML = st.aue > 0.005 ? `<h3>Hochwasser</h3><div class="kv"><span>Überflutete Aue</span><b>${fmt(st.aue, 2)} km² (${fmt(st.aueWald * 100, 0)} % Gehölz)</b><span>Größte Strömung Aue</span><b>${fmt(st.vAue, 2)} m/s</b></div>` : st.trocken > 0.05 ? `<h3>Niedrigwasser</h3><div class="kv"><span>Trocken gefallen</span><b>${fmt(st.trocken, 1)} ha Bänke/Buhnenfelder</b></div>` : '';
+  const dl = RES.dryList || [];
+  $('#dL').replaceChildren(...dl.slice(0, 15).map((b, n) => { const d = el('div', { className: 'item' }); d.innerHTML = `<span class="dot" style="background:${/Buhnenfeld/.test(b.art) ? '#e8c66a' : '#f6e2a0'}"></span><div><b>T${n + 1} · ${b.art}</b><span class="mut">${fmt(b.area / 1e4, 2)} ha · ${b.r === 2 ? 'Mulde' : 'Elbe'}</span></div>`; d.onclick = () => map.setView(llOf(b.i, b.j), Math.max(map.getZoom(), 16)); return d; }));
+  if (!dl.length) $('#dL').append(el('p', { className: 'mut', textContent: 'Bei diesem Pegel fällt nichts Nennenswertes trocken.' }));
+  $('#sumWarn').innerHTML = (GRID.info && !GRID.info.elbeAchse) ? '<div class="warn">Keine Elbe-Achse in den Daten gefunden – Kurveneffekte fehlen.</div>' : '';
+  const T = { k: RES.hot.kolke, b: RES.hot.baenke, unit: 'cm/Tag', scale: 100 };
+  $('#sumK').replaceChildren(...T.k.slice(0, 3).map((h, n) => itemHot(h, n, 'K', T)));
+  $('#sumB').replaceChildren(...T.b.slice(0, 3).map((h, n) => itemHot(h, n, 'B', T)));
+  $('#sumW').replaceChildren(...RES.marks.slice(0, 3).map(itemW));
+  $('#kL').replaceChildren(...H.k.slice(0, 15).map((h, n) => itemHot(h, n, 'K', H)));
+  $('#bL').replaceChildren(...H.b.slice(0, 15).map((h, n) => itemHot(h, n, 'B', H)));
+  if (!H.k.length) $('#kL').append(el('p', { className: 'mut', textContent: 'Keine deutlichen Kolke bei diesem Zustand.' }));
+  $('#wL').replaceChildren(...RES.marks.slice(0, 30).map(itemW));
+  if (!RES.marks.length) $('#wL').append(el('p', { className: 'mut', textContent: 'Keine Walzen erkannt (z. B. Buhnen überströmt).' }));
+  $('#kmT').className = 'btn' + (kMode === 'tendenz' ? '' : ' alt'); $('#kmP').className = 'btn' + (kMode === 'prognose' ? '' : ' alt');
+  $('#kNote').textContent = kMode === 'prognose' && PROG ? `Hochrechnung über ${PROG.days} Tage (lokale Abweichung der Sohle in m, Kalibrierfaktor ${P.kalib}). Größenordnung und Lage – keine Peilung.` : 'Rot = Sohle wird ausgeräumt (Kolk), Sand = Ablagerung (Bank). Werte in cm pro Tag bei diesem Pegel und Abfluss (Modell).';
+  $('#flowKV').innerHTML = `<span>Größte Strömung</span><b>${fmt(st.vmax, 2)} m/s</b><span>Walzen</span><b>${RES.marks.length}</b><span>Buhnenfelder</span><b>${st.felder || 0} · Walzen ${st.walzenFaktor >= 0.99 ? 'voll ausgebildet' : st.walzenFaktor > 0.15 ? 'geschwächt (Buhnen überströmt)' : 'aufgelöst (Buhnen überströmt)'}</b><span>Rechenzeit</span><b>${fmt((RES.ms || 0) / 1000, 1)} s</b>`;
+  if (PROG) {
+    const k = PROG.hot.kolke, b = PROG.hot.baenke, tr = b.filter(x => x.trocken).length;
+    $('#pOut').innerHTML = `<h3>Ergebnis ${PROG.days} Tage bei ${SZ.W} cm</h3><div class="kv"><span>Kolke</span><b>${k.length} (tiefster ${k[0] ? fmt(Math.abs(k[0].peak), 2) + ' m, ' + k[0].art : '–'})</b><span>Bänke</span><b>${b.length}${tr ? `, davon ${tr} fast trocken` : ''}</b></div><p class="mut">Ebene „Prognose Δ Sohle“ oder „Änderung ggü. Mittelwasser“ zeigt die Flächen. Liste unter „Kolke &amp; Bänke“.</p>`;
+  }
+}
+function parUI() {
+  const box = $('#parBox'); box.replaceChildren();
+  for (const [k, lab, st] of PAR_UI) {
+    const r = el('label', { className: 'fld' }), inp = el('input', { type: 'number', step: st, value: P[k] });
+    inp.onchange = () => { P[k] = +inp.value; ls.set('par', P); };
+    r.append(el('span', { textContent: lab }), inp); box.append(r);
+  }
+  if (HARB.length) {
+    box.append(el('h3', { textContent: 'Hafentiefen bei MW (m)' }));
+    HARB.forEach(h => {
+      const r = el('label', { className: 'fld' }), inp = el('input', { type: 'number', step: 0.1, value: h.d != null ? h.d : P.hafenD });
+      inp.onchange = () => { h.d = +inp.value; P.hafen = Object.assign({}, P.hafen, { [h.name]: h.d }); ls.set('par', P); setupWorker(); };
+      r.append(el('span', { textContent: h.name }), inp); box.append(r);
+    });
+  }
+  const r = el('div', { className: 'row' }); r.append(el('button', { className: 'btn go', textContent: 'Mit diesen Werten rechnen', onclick: compute })); box.append(r);
+}
+function dataInfo() {
+  const i = GRID.info || {};
+  $('#dataKV').innerHTML = `<span>Quelle</span><b>${OSM ? OSM.src : '–'}</b><span>Stand</span><b>${OSM && OSM.t ? new Date(OSM.t).toLocaleDateString('de-DE') : '–'}</b><span>Raster</span><b>${GRID.nx} × ${GRID.ny} à ${GRID.cs} m</b><span>Wasserzellen im Netz</span><b>${fmt(i.aktiv, 0)}</b><span>Zuflüsse</span><b>${(i.zufluesse || []).map(z => (z.river === 2 ? 'Mulde' : 'Elbe') + ' (' + z.n + ')').join(', ') || '–'}</b><span>Häfen</span><b>${HARB.map(h => h.name).join(', ') || '–'}</b><span>Buhnen</span><b>${PREP ? PREP.groynes.length : 0}</b><span>Landschaft</span><b>${CFG.landInfo || '–'}</b><span>Gelände/Bewuchs</span><b>${TER ? `${TER.quelle || 'DGM1/DOM1 LSA'}, ${TER.cellsize} m` : 'fehlt (Action „Gelände Dessau“ in der Seekoje)'}</b><span>Buhnenfelder</span><b>${i.buhnenfelder || 0} (davon Buhnenkessel aus der Uferform: ${i.buhnenUfer || 0})</b><span>Gelände/Sohle</span><b>${DGM ? `DGM-W Elbe 2022, ${DGM.cellsize} m, ${DGM.abdeckung_prozent} % abgedeckt` : 'Modell (DGM-W in der Seekoje bauen)'}</b>`;
+}
+function ebenen() {
+  const e = $('#ebene'); e.replaceChildren(el('h4', { textContent: 'Strömung' }));
+  const cb = (k, lab, fn) => { const l = el('label'), i = el('input', { type: 'checkbox', checked: !!SHOW[k] }); i.onchange = () => { SHOW[k] = i.checked; ls.set('show', SHOW); fn && fn(); }; l.append(i, lab); e.append(l); };
+  cb('part', 'Partikel', () => { clearCv(); });
+  cb('land', 'Landschaft (Seekoje)', loadLandscape);
+  cb('ufer', 'Uferlinie metergenau (DGM-W)', drawShore);
+  e.append(el('h4', { textContent: 'Farbfläche' }));
+  for (const [k, R] of Object.entries(RASTER)) { const l = el('label'), i = el('input', { type: 'radio', name: 'ras', checked: SHOW.raster === k }); i.onchange = () => { SHOW.raster = k; ls.set('show', SHOW); $('#rasterSel').value = k; drawRaster(); }; l.append(i, R.n); e.append(l); }
+  e.append(el('h4', { textContent: 'Marker' }));
+  cb('hot', 'Kolke & Sandbänke', drawHot); cb('wirb', 'Wirbel', drawWirbel); cb('dry', 'Trockenfallende Bänke & freie Buhnen', drawDry);
+  cb('bauw', 'Buhnen & Wehre', () => SHOW.bauw ? LY.bauw.addTo(map) : map.removeLayer(LY.bauw));
+  cb('namen', 'Namen', () => SHOW.namen ? LY.namen.addTo(map) : map.removeLayer(LY.namen));
+  cb('pegel', 'Pegel', () => SHOW.pegel ? LY.pegel.addTo(map) : map.removeLayer(LY.pegel));
+}
+
+/* ================================================================ Bedienung */
+$('#ebtn').onclick = () => { const e = $('#ebene'), o = e.style.display !== 'block'; e.style.display = o ? 'block' : 'none'; $('#ebtn').textContent = o ? 'Ebenen ▾' : 'Ebenen ▸'; };
+$('#bZin').onclick = () => map.zoomIn(); $('#bZout').onclick = () => map.zoomOut();
+$('#bHome').onclick = () => goZiel($('#gew').value);
+let gpsW = null;
+$('#bGps').onclick = () => {
+  const b = $('#bGps');
+  if (gpsW != null) { navigator.geolocation.clearWatch(gpsW); gpsW = null; LY.gps.clearLayers(); b.classList.remove('on'); return; }
+  if (!navigator.geolocation) return toast('Kein GPS verfügbar');
+  b.classList.add('on'); let first = true;
+  gpsW = navigator.geolocation.watchPosition(p => {
+    const ll = [p.coords.latitude, p.coords.longitude]; LY.gps.clearLayers();
+    LY.gps.addLayer(L.circle(ll, { radius: p.coords.accuracy, color: '#5fd4f5', weight: 1, fillOpacity: 0.1 }));
+    LY.gps.addLayer(L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2b8cff', fillOpacity: 1 }).bindTooltip(() => RES ? cellText(cellAt(L.latLng(ll))) : 'Standort'));
+    if (first) { map.setView(ll, Math.max(map.getZoom(), 16)); first = false; }
+  }, e => { toast('GPS: ' + e.message); b.classList.remove('on'); gpsW = null; }, { enableHighAccuracy: true, maximumAge: 5000 });
+};
+$('#bMeas').onclick = () => { measOn = !measOn; $('#bMeas').classList.toggle('on', measOn); measPts = []; LY.meas.clearLayers(); toast(measOn ? 'Messen: Punkte auf der Karte antippen' : 'Messen beendet'); };
+$('#fab').onclick = () => { tab('kolke'); setSheet('gross'); };
+$('#pc').onclick = () => { tab('pegel'); setSheet(''); };
+function setSheet(m) { $('#sheet').className = m; setTimeout(posLegend, 300); }
+$('#gK').onclick = () => setSheet($('#sheet').className === 'gross' ? '' : 'zu');
+$('#gG').onclick = () => setSheet($('#sheet').className === 'zu' ? '' : 'gross');
+$('#gI').onclick = () => setSheet($('#sheet').className === 'gross' ? 'zu' : 'gross');
+for (const [k, R] of Object.entries(RASTER)) $('#rasterSel').append(el('option', { value: k, textContent: R.n }));
+$('#rasterSel').onchange = e => { SHOW.raster = e.target.value; ls.set('show', SHOW); drawRaster(); ebenen(); };
+$('#pN').oninput = resetParticles;
+[['sW', 'W'], ['sQE', 'QE'], ['sQM', 'QM'], ['sWM', 'WM']].forEach(([id, k]) => $('#' + id).oninput = e => setSzen({ [k]: +e.target.value, src: 'szen' }, k === 'W'));
+$('#calc').onclick = compute;
+$('#colE').value = FARBE.E; $('#colM').value = FARBE.M;
+['E', 'M'].forEach(k => $('#col' + k).oninput = e => { FARBE[k] = e.target.value; ls.set('farbe', FARBE); buildCol(); clearCv(); if (SHOW.raster === 'mix') drawRaster(); });
+buildCol();
+$('#live').onclick = async () => { busy('Lade Pegel …'); try { await loadPegel(); } catch (e) {} busy(false); const s = liveSzen(); if (!s) return toast('Pegel nicht erreichbar'); setSzen(s); pegelPane(); compute(); };
+const PRESETS = [['Niedrigwasser', CFG.MNW], ['Mittelwasser', CFG.MW], ['erhöht', 300], ['MHW', CFG.MHW], ['HHW 2013', CFG.HHW]];
+PRESETS.forEach(([n, W]) => $('#presets').append(el('button', { className: 'btn alt', textContent: `${n} (${W})`, onclick: () => { const Qt = qRating(W); setSzen({ W, QE: Math.round(Qt * 0.83), QM: Math.round(Qt * 0.17), WM: wmFromQ(Qt * 0.17), src: 'szen' }); compute(); } })));
+$('#kmT').onclick = () => { kMode = 'tendenz'; drawHot(); fillPanes(); if (SHOW.raster === 'dz') { SHOW.raster = 'rate'; drawRaster(); } };
+$('#kmP').onclick = () => { if (!PROG) { tab('prognose'); return toast('Erst eine Prognose rechnen'); } kMode = 'prognose'; drawHot(); fillPanes(); };
+$('#pRun').onclick = () => {
+  if (!ready) return;
+  const days = +$('#pDays').value, src = $('#pSrc').value;
+  let sz = SZ; if (src.startsWith('fc:')) { const W = Math.round(+src.slice(3)); const Qt = qRating(W); sz = Object.assign({}, SZ, { W, QE: Math.round(Qt * 0.83), QM: Math.round(Qt * 0.17) }); }
+  const QtM = qRating(CFG.MW), ref = Object.assign({}, sz, { W: CFG.MW, QE: Math.round(QtM * 0.83), QM: Math.round(QtM * 0.17) });
+  busy('Prognose …', 'Referenz Mittelwasser'); worker.postMessage({ cmd: 'progn', p: params(sz), days, pRef: params(ref) });
+  SHOW.raster = 'dz'; ls.set('show', SHOW); ebenen(); $('#rasterSel').value = 'dz';
+};
+$('#reOSM').onclick = () => init(true);
+$('#reBuild').onclick = () => { P.cs = +$('#csSel').value; ls.set('par', P); buildFromOSM(); };
+$('#parReset').onclick = () => { P = Object.assign({}, PDEF); ls.set('par', P); parUI(); compute(); };
+
+/* ================================================================ Ziele (Gewässer-Auswahl) */
+ZIELE.forEach(z => $('#gew').append(el('option', { value: z.id, textContent: z.name })));
+$('#gew').onchange = e => { goZiel(e.target.value); ls.set('ziel', e.target.value); };
+function goZiel(id) {
+  const z = ZIELE.find(q => q.id === id) || ZIELE[0];
+  if (z.id === 'gesamt') { const g = GRID ? GRID.g : null; map.fitBounds(g ? [[g.S, g.W], [g.N, g.E]] : [[CFG.bbox[1], CFG.bbox[0]], [CFG.bbox[3], CFG.bbox[2]]]); return; }
+  let ll = null;
+  if (z.re) { const n = NAMED.find(q => z.re.test(q.name) && q.poly) || NAMED.find(q => z.re.test(q.name)); if (n) ll = [n.lat, n.lon]; }
+  if (!ll && z.id === 'muendung' && PREP && PREP.rivers[2].length) { const ch = PREP.rivers[2].reduce((a, b) => a.length > b.length ? a : b), p = ch[ch.length - 1]; ll = [p.lat, p.lon]; }
+  if (!ll && z.id === 'mulde' && PREP) { const w = PREP.weirs.find(w => w.length); if (w) ll = [w[0].lat, w[0].lon]; }
+  if (!ll) ll = z.ll;
+  if (!ll) { toast(`„${z.name}“ ist in den Kartendaten nicht benannt – tippe auf das Wasser.`); return; }
+  map.setView(ll, z.z || 16);
+}
+
+/* ================================================================ Start */
+let PREP = null;
+function setupWorker() {
+  ready = false; busy('Baue Rechennetz …', `${GRID.nx} × ${GRID.ny} Zellen`);
+  startWorker();
+  const R = GRID.R; let water = R.water, zbed;
+  let ter = {};
+  if (TER && GRID.ter) {    // Gelände + Bewuchs: Überflutung rechnet der Kern (mit Verbindung zum Fluss)
+    const H = gaugeH({ W: CFG.MW, src: 'szen' });
+    ter = { zland: GRID.ter.z.slice(), veg: GRID.ter.veg.slice(), gaugesMW: Object.keys(CFG.gaugeLL).map(n => { const [a, b] = GRID.g.px(CFG.gaugeLL[n][1], CFG.gaugeLL[n][0]); return { i: a - 0.5, j: b - 0.5, H: H[n] }; }) };
+  }
+  if (DGM && !TER && GRID.zbed) {   // Wasserfläche = OSM ∪ alles Gelände unter dem höchsten Pegelspiegel (+30 cm Reserve)
+    const H = gaugeH(); setupLevel = Math.max(H.ROSSLAU, H.DESSAU); water = R.water.slice(); zbed = GRID.zbed.slice();
+    for (let k = 0; k < water.length; k++) if (isFinite(zbed[k]) && zbed[k] < setupLevel + 0.3) water[k] = 1;
+  } else if (DGM && TER && GRID.zbed) {
+    // Gemessene Sohle (DGM-W) + Landesgelände: Wasserfläche = OSM ∪ Gelände unter dem Mittelwasserspiegel, das ans Wasser
+    // grenzt (so kommen die echten Buhnenfelder und Kessel ins Netz); höher liegendes Gelände überflutet der Kern pegelabhängig.
+    zbed = GRID.zbed.slice(); water = R.water.slice();
+    const nx = R.nx, G_ = ter.gaugesMW, Q = [], dist = new Uint16Array(water.length), maxD = Math.ceil(200 / R.cs);
+    const lvAt = k => { const i = k % nx, j = (k / nx) | 0; let s = 0, w = 0; for (const g of G_) { const d2 = (i - g.i) ** 2 + (j - g.j) ** 2 + 1, ww = 1 / d2; s += g.H * ww; w += ww; } return s / w + 0.05; };   // MW-Spiegel vor Ort
+    for (let k = 0; k < water.length; k++) { if (isFinite(zbed[k])) ter.zland[k] = zbed[k]; if (water[k]) Q.push(k); }
+    for (let a = 0; a < Q.length; a++) { const k = Q[a], i = k % nx; if (dist[k] >= maxD) continue; for (const q of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (q >= 0 && q < water.length && !water[q] && isFinite(zbed[q]) && zbed[q] < lvAt(q)) { water[q] = 1; dist[q] = dist[k] + 1; Q.push(q); } }
+  }
+  worker.postMessage({ cmd: 'setup', nx: R.nx, ny: R.ny, cs: R.cs, water, groyne: R.groyne, weir: R.weir, cls: R.cls, harbors: HARB, lines: R.lines, inflows: R.inflows, outflows: R.outflows, zbed, ...ter });
+}
+function buildFromOSM() {
+  busy('Rastere Gewässer …');
+  setTimeout(() => {
+    try {
+      PREP = prepare(OSM);
+      const cs = P.cs || 10; $('#csSel').value = cs;
+      const R = rasterize(PREP, cs);
+      GRID = { nx: R.nx, ny: R.ny, cs, g: R.g, R };
+      if (DGM) { busy('Lege DGM-W-Sohle auf das Netz …'); GRID.zbed = zbedFor(R); }
+      if (TER) GRID.ter = terrainFor(R);
+      drawBauwerke(PREP); if (SHOW.bauw) LY.bauw.addTo(map); if (!SHOW.namen) map.removeLayer(LY.namen);
+      parUI(); setupWorker();
+    } catch (e) { busy(false); toast('Fehler beim Aufbereiten: ' + e.message, 8000); console.error(e); }
+  }, 30);
+}
+async function init(force) {
+  sizeCv(); ebenen(); szenUI(); pegelCard(); tab(ls.get('tab', 'uebersicht'));
+  $('#gew').value = ls.get('ziel', 'gesamt');
+  busy('Lade Gewässerdaten …', 'OpenStreetMap (Overpass), einmalig – danach aus dem Speicher');
+  const pegP = loadPegel().then(() => { pegelPane(); if (SZ.src === 'live' || !ls.get('szen', null)) { const s = liveSzen(); if (s) { setSzen(s); if (ready) compute(); } } }).catch(() => { $('#pegTab').textContent = 'PEGELONLINE nicht erreichbar.'; });
+  try { OSM = await loadOSM(force); }
+  catch (e) {
+    try { OSM = await loadSeekoje(); toast('Overpass nicht erreichbar – nutze Seekoje-Revier „dessau“'); }
+    catch (e2) { busy(false); $('#sumWarn').innerHTML = `<div class="warn">Gewässerdaten konnten nicht geladen werden (${e.message}). Prüfe die Verbindung und tippe unter „Modell“ auf „OSM-Daten neu laden“.</div>`; tab('uebersicht'); return; }
+  }
+  await Promise.all([loadDGM(), loadTER()]);
+  if (TER) toast(`Gelände und Bewuchs geladen (${TER.quelle || 'DGM/DOM'}, ${TER.cellsize} m)`, 4000);
+  if (DGM) toast(`DGM-W geladen: Gelände und Flusssohle ${DGM.cellsize} m (BfG/WSV)`, 5000);
+  buildFromOSM();
+  loadLandscape();
+  goZiel($('#gew').value);
+  await pegP;
+}
+requestAnimationFrame(anim);
+window.addEventListener('resize', posLegend);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+init(false);
+</script>
+</body>
+</html>
