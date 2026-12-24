@@ -308,7 +308,36 @@ function zbedFor(R) {     // mittlere Sohl-/Geländehöhe je Rechenzelle
     for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) { const [E, N] = A(i - 0.5 + (a + 0.5) / k, j - 0.5 + (b + 0.5) / k), v = dgmAt(E, N); if (isFinite(v)) { s += v; c++; } }
     if (c) z[j * R.nx + i] = s / c;
   }
-  return z;
+  return glaetteSohle(z, R);
+}
+// Sohle fürs Rechennetz aufbereiten: kleine Datenlücken aus den Nachbarn füllen, dann im Fluss einmal Median (entfernt
+// einzelne Ausreißer, z. B. Buhnensteine oder Messrauschen) und einmal Mittel 3×3 – Kolke und Bänke (Dutzende Meter)
+// bleiben, das Zellrauschen verschwindet, sonst wird die Strömung fleckig.
+function glaetteSohle(z, R) {
+  const nx = R.nx, ny = R.ny, N = nx * ny;
+  for (let it = 0; it < 3; it++) {
+    const f = z.slice();
+    for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const k = j * nx + i; if (isFinite(z[k])) continue; let s = 0, c = 0;
+      for (const q of [k - 1, k + 1, k - nx, k + nx, k - nx - 1, k - nx + 1, k + nx - 1, k + nx + 1]) if (isFinite(z[q])) { s += z[q]; c++; }
+      if (c >= 3) f[k] = s / c;
+    }
+    z = f;
+  }
+  const W = R.water, v = new Float32Array(9);
+  const med = z.slice();
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const k = j * nx + i; if (!W[k] || !isFinite(z[k])) continue; let c = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = k + b * nx + a; if (W[q] && isFinite(z[q])) v[c++] = z[q]; }
+    if (c >= 5) { const t = Array.from(v.subarray(0, c)).sort((p, q) => p - q); med[k] = t[c >> 1]; }
+  }
+  const out = med.slice();
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const k = j * nx + i; if (!W[k] || !isFinite(med[k])) continue; let s = 0, c = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = k + b * nx + a; if (W[q] && isFinite(med[q])) { const w = (a ? 1 : 2) * (b ? 1 : 2); s += med[q] * w; c += w; } }
+    out[k] = s / c;
+  }
+  return out;
 }
 /* ================================================================ Gelände + Bewuchs (DGM1/DOM1 Sachsen-Anhalt) */
 let TER = null, NEED = null, FID = null, FXI = null, FETA = null;
@@ -569,30 +598,30 @@ function buildSpeed() {
   wetIdx = new Int32Array(n); n = 0; for (let k = 0; k < N; k++) if (RES.wet[k]) wetIdx[n++] = k;
   buildSmooth();
 }
-// Geglättetes Strömungsfeld für die Partikel: 2 Durchgänge eines 3×3-Binomialfilters nur über nasse Zellen (die
+// Geglättetes Strömungsfeld für die Partikel: 3 Durchgänge eines 3×3-Binomialfilters nur über nasse Zellen (die
 // Rasterstufen verschwinden, Wirbel und Strömungskanten bleiben), dazu je Zelle die Normale zum Ufer (aus dem Nass/Trocken-
 // Feld) – am Ufer wird die Komponente ins Land entfernt, das Wasser gleitet entlang der Böschung statt anzustoßen.
 let SMU = null, SMV = null, WNX = null, WNY = null, SPDS = null, VMED = null;
 function buildSmooth() {
   const { nx, ny } = GRID, N = nx * ny, wet = RES.wet;
-  let a = new Float32Array(N), b = new Float32Array(N);
-  for (let k = 0; k < N; k++) if (wet[k]) { a[k] = RES.u[k]; b[k] = RES.v[k]; }
+  let a = new Float32Array(N), b = new Float32Array(N), m = new Float32Array(N);
+  for (let k = 0; k < N; k++) if (wet[k]) { a[k] = RES.u[k]; b[k] = RES.v[k]; m[k] = Math.hypot(a[k], b[k]); }
   const W = [1, 2, 1];
-  for (let pass = 0; pass < 2; pass++) {
-    const a2 = new Float32Array(N), b2 = new Float32Array(N);
+  for (let pass = 0; pass < 3; pass++) {
+    const a2 = new Float32Array(N), b2 = new Float32Array(N), m2 = new Float32Array(N);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const k = j * nx + i; if (!wet[k]) continue;
-      if (FID && FID[k] >= 0) { a2[k] = a[k]; b2[k] = b[k]; continue; }   // Buhnenkessel rechnet eigen
-      let su = 0, sv = 0, sw = 0;
+      if (FID && FID[k] >= 0) { a2[k] = a[k]; b2[k] = b[k]; m2[k] = m[k]; continue; }   // Buhnenkessel rechnet eigen
+      let su = 0, sv = 0, sm = 0, sw = 0;
       for (let dj = -1; dj <= 1; dj++) { const jj = j + dj; if (jj < 0 || jj >= ny) continue;
         for (let di = -1; di <= 1; di++) { const ii = i + di; if (ii < 0 || ii >= nx) continue; const q = jj * nx + ii; if (!wet[q]) continue;
-          const w = W[di + 1] * W[dj + 1]; su += a[q] * w; sv += b[q] * w; sw += w; } }
-      a2[k] = su / sw; b2[k] = sv / sw;
+          const w = W[di + 1] * W[dj + 1]; su += a[q] * w; sv += b[q] * w; sm += m[q] * w; sw += w; } }
+      a2[k] = su / sw; b2[k] = sv / sw; m2[k] = sm / sw;
     }
-    a = a2; b = b2;
+    a = a2; b = b2; m = m2;
   }
-  // Geschwindigkeitsbetrag erhalten (Glätten soll die Richtung beruhigen, nicht die Strömung abbremsen)
-  for (let k = 0; k < N; k++) if (wet[k]) { const m0 = Math.hypot(RES.u[k], RES.v[k]), m1 = Math.hypot(a[k], b[k]); if (m1 > 1e-6) { const f = Math.min(1.6, (0.5 * m0 + 0.5 * m1) / m1); a[k] *= f; b[k] *= f; } }
+  // Richtung aus dem geglätteten Vektorfeld, Betrag aus dem geglätteten Betragsfeld (bremst nicht, rauscht nicht)
+  for (let k = 0; k < N; k++) if (wet[k]) { const m1 = Math.hypot(a[k], b[k]); if (m1 > 1e-6) { const f = Math.min(2, m[k] / m1); a[k] *= f; b[k] *= f; } }
   SMU = a; SMV = b; WNX = new Float32Array(N); WNY = new Float32Array(N);
   SPDS = new Float32Array(N); const vs = [];
   for (let k = 0; k < N; k++) if (wet[k]) { SPDS[k] = Math.hypot(a[k], b[k]); if (!(RES.flood && RES.flood[k])) vs.push(SPDS[k]); }
@@ -769,7 +798,7 @@ function pal(name, x) {   // x 0..1 → [r,g,b,a]
 }
 function drawRaster() {
   if (LY.raster) { map.removeLayer(LY.raster); LY.raster = null; }
-  tempoBtn();
+  tempoBtn(); if (typeof drawShore === 'function' && RES) setTimeout(drawShore, 0);
   const R = RASTER[SHOW.raster]; legend(R);
   if (!RES || !R || !R.f || (R.need === 'prog' && !PROG)) return;
   if (R.need === 'ter' && !GRID.ter) { toast('Dafür fehlt das Geländemodell (in der Seekoje die Action „Gelände Dessau“ starten).', 6000); return; }
@@ -823,11 +852,12 @@ function drawShore() {
     const [E, N] = A(fi - 0.5, fj - 0.5), z = dgmAt(E, N);
     if (isFinite(z) && z < H) wet[py * w + px_] = 1 + Math.min(254, Math.round((H - z) * 40));
   }
+  const fill = !SHOW.raster || SHOW.raster === 'aus';   // mit Farbfläche nur die Uferlinie, sonst überdeckt die Tiefentönung die Farben
   for (let k = 0; k < w * h; k++) {
     if (!wet[k]) continue; const i = k % w;
     const edge = (i > 0 && !wet[k - 1]) || (i < w - 1 && !wet[k + 1]) || (k >= w && !wet[k - w]) || (k + w < w * h && !wet[k + w]);
     if (edge) { d[k * 4] = 200; d[k * 4 + 1] = 245; d[k * 4 + 2] = 255; d[k * 4 + 3] = 255; }
-    else { const t = Math.min(1, wet[k] / 160); d[k * 4] = 30 - 15 * t; d[k * 4 + 1] = 90 - 50 * t; d[k * 4 + 2] = 130 - 40 * t; d[k * 4 + 3] = 150; }
+    else if (fill) { const t = Math.min(1, wet[k] / 160); d[k * 4] = 30 - 15 * t; d[k * 4 + 1] = 90 - 50 * t; d[k * 4 + 2] = 130 - 40 * t; d[k * 4 + 3] = 150; }
   }
   x.putImageData(im, 0, 0);
   shoreLy = L.imageOverlay(c.toDataURL(), [[ll1.lat, ll0.lng], [ll0.lat, ll1.lng]], { interactive: false }).addTo(map);
