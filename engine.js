@@ -377,6 +377,7 @@ function buildFields() {
     for (let n = 1; n < arr.length; n++) {
       const a = arr[n - 1], b = arr[n], gap = b.ch - a.ch, Lm = (a.L + b.L) / 2;
       if (gap < 2 * cs || gap > Math.max(5 * Lm, 320)) continue;
+      if (a.r === 1 && isFinite(S.mouthCh) && b.ch > S.mouthCh - 200 && a.ch < S.mouthCh + 200) continue;   // direkt an der Muldemündung keine Walze
       const AR = Lm / gap, two = AR < 0.5, Lp = two ? Math.min(gap, 1.6 * Lm) : gap;
       const U = a.r === 1 ? a : b, Dn = a.r === 1 ? b : a;   // oberstromige / unterstromige Buhne
       const f = { id: fields.length, r: a.r, side: a.side, chA: a.ch, chB: b.ch, LA: a.L, LB: b.L, gap, AR, two, xs: 1 - Lp / gap, Lp, n: 0, hU: U.head, hD: Dn.head, rU: U.root, rD: Dn.root };
@@ -409,10 +410,15 @@ function buildFields() {
     if (!bay[k0] || seenB[k0]) continue;
     const cells = [k0]; seenB[k0] = 1;
     for (let a = 0; a < cells.length; a++) { const k = cells[a], i = k % nx; for (const b of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (b >= 0 && b < N && bay[b] && !seenB[b]) { seenB[b] = 1; cells.push(b); } }
-    if (cells.length < 4 || cells.length > 600) continue;
+    // Buhnenkessel sind klein: höchstens ~5000 m², 45 m tief, 250 m lang – größere Buchten (Mündungstrichter, Altarme,
+    // Hafeneinfahrten) sind keine Buhnenfelder und bekommen keine künstliche Walze
+    if (cells.length < 4 || cells.length * cs * cs > 5000) continue;
     let c0 = Infinity, c1 = -Infinity, Lm = 0, sd = 0;
     for (const k of cells) { const c = sCh[seed[k]]; if (c < c0) c0 = c; if (c > c1) c1 = c; if (edt[k] > Lm) Lm = edt[k]; sd += offN[k] > 0 ? 1 : -1; }
     const gap = Math.max(cs, c1 - c0); Lm = Math.max(cs, Lm);
+    if (Lm > 45 || gap > 250) continue;
+    // Muldemündung: dort mischen sich zwei Ströme, keine Buhnenwalze ansetzen
+    if (isFinite(S.mouthCh) && c1 > S.mouthCh - 300 && c0 < S.mouthCh + 300) continue;
     const AR = Lm / gap, two = AR < 0.5, Lp = two ? Math.min(gap, 1.6 * Lm) : gap;
     const f = { id: fields.length, r: 1, side: sd >= 0 ? 1 : -1, chA: c0, chB: c1, LA: Lm, LB: Lm, gap, AR, two, xs: 1 - Lp / gap, Lp, n: 0, bay: true };
     let bU = [1e9, -1], bD = [-1e9, -1], bRU = [1e9, -1], bRD = [-1e9, -1];
