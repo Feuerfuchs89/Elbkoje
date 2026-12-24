@@ -145,7 +145,7 @@ canvas.spark{width:100%;height:90px;background:#0b1a29;border-radius:10px}
    <h3>Szenario für die Rechnung</h3>
    <div class="row" id="presets"></div>
    <h3 style="color:var(--elbe)">Elbe</h3>
-   <div class="fld"><span>Pegel Dessau <b id="vW"></b></span><input id="sW" type="range" min="20" max="780" step="1"></div>
+   <div class="fld"><span>Pegel Dessau <b id="vW"></b></span><input id="sW" type="range" min="10" max="780" step="1"></div>
    <div class="fld"><span>Q Elbe oberhalb Mulde <b id="vQE"></b></span><input id="sQE" type="range" min="50" max="4500" step="5"></div>
    <div class="fld"><span>Farbe Elbwasser</span><input id="colE" type="color"></div>
    <h3 style="color:var(--mulde)">Mulde</h3>
@@ -205,7 +205,8 @@ const CFG = {
   PNP: { ROSSLAU: 53.846, DESSAU: 52.961 },           // Pegelnullpunkte m NHN (DHHN2016, PEGELONLINE)
   gaugeLL: { ROSSLAU: [51.881407, 12.236541], DESSAU: [51.856888, 12.223277] },
   MWr: 170,                                           // MW Roßlau (cm)   // Landschaft (Wald, Wiese, Acker, Siedlung, Straßen) aus der Seekoje
-  MW: 187, MNW: 83, MHW: 467, HHW: 746,                // Pegel Dessau, cm (Hauptwerte 2010/2020 laut PEGELONLINE)
+  MW: 187, MNW: 83, MHW: 467, HHW: 746, NNW: 20,       // Pegel Dessau, cm (Hauptwerte 2010/2020 laut PEGELONLINE; NNW 20.01.1963, HHW 08.06.2013)
+  NW2026: 48,                                         // Niedrigwasser Sommer 2026 (Pegel Dessau 06.08.2026)
   MQ: 435, MQmulde: 75
 };
 const ZIELE = [
@@ -237,7 +238,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '21';
+const ENGINE_V = '22';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -1132,7 +1133,7 @@ function pegelCard() {
   const d = LIVE.DESSAU && LIVE.DESSAU.W;
   const qt = SZ.QE + SZ.QM;
   $('#pcB').textContent = `${fmt(SZ.W, 0)} cm · ${fmt(qt, 0)} m³/s`;
-  const st = SZ.W < CFG.MNW ? 'Niedrigwasser' : SZ.W < CFG.MW - 40 ? 'unter Mittel' : SZ.W <= CFG.MW + 60 ? 'Mittelwasser' : SZ.W < CFG.MHW ? 'erhöht' : 'Hochwasser';
+  const st = SZ.W <= CFG.NNW + 5 ? 'niedrigster bekannter Wasserstand' : SZ.W < CFG.MNW ? 'Niedrigwasser' : SZ.W < CFG.MW - 40 ? 'unter Mittel' : SZ.W <= CFG.MW + 60 ? 'Mittelwasser' : SZ.W < CFG.MHW ? 'erhöht' : 'Hochwasser';
   $('#pcS').textContent = `Elbe Dessau · ${SZ.src === 'live' ? 'live' : SZ.src === 'fc' ? 'Vorhersage' : 'Szenario'} · ${st} · Mulde ${(SZ.WM || 0) >= 0 ? '+' : ''}${SZ.WM || 0} cm`;
   const tr = d && SZ.src === 'live' ? d.trend : 0;
   $('#pcDial').textContent = tr > 0 ? '↗' : tr < 0 ? '↘' : '≈';
@@ -1311,7 +1312,7 @@ $('#colE').value = FARBE.E; $('#colM').value = FARBE.M;
 ['E', 'M'].forEach(k => $('#col' + k).oninput = e => { FARBE[k] = e.target.value; ls.set('farbe', FARBE); buildCol(); clearCv(); if (SHOW.raster === 'mix') drawRaster(); });
 buildCol();
 $('#live').onclick = async () => { busy('Lade Pegel …'); try { await loadPegel(); } catch (e) {} busy(false); const s = liveSzen(); if (!s) return toast('Pegel nicht erreichbar'); setSzen(s); pegelPane(); compute(); };
-const PRESETS = [['Niedrigwasser', CFG.MNW], ['Mittelwasser', CFG.MW], ['erhöht', 300], ['MHW', CFG.MHW], ['HHW 2013', CFG.HHW]];
+const PRESETS = [['NNW 1963', CFG.NNW], ['Niedrigwasser Aug. 2026', CFG.NW2026], ['MNW', CFG.MNW], ['Mittelwasser', CFG.MW], ['erhöht', 300], ['MHW', CFG.MHW], ['HHW 2013', CFG.HHW]];
 PRESETS.forEach(([n, W]) => $('#presets').append(el('button', { className: 'btn alt', textContent: `${n} (${W})`, onclick: () => { const Qt = qRating(W); setSzen({ W, QE: Math.round(Qt * 0.83), QM: Math.round(Qt * 0.17), WM: wmFromQ(Qt * 0.17), src: 'szen' }); compute(); } })));
 $('#kmT').onclick = () => { kMode = 'tendenz'; drawHot(); fillPanes(); if (SHOW.raster === 'dz') { SHOW.raster = 'rate'; drawRaster(); } };
 $('#kmP').onclick = () => { if (!PROG) { tab('prognose'); return toast('Erst eine Prognose rechnen'); } kMode = 'prognose'; drawHot(); fillPanes(); };
