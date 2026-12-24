@@ -235,7 +235,7 @@ const $ = s => document.querySelector(s);
 const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.assign(e, a); e.append(...c); return e; };
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
-const ENGINE_V = '19';
+const ENGINE_V = '20';
 let P = Object.assign({}, PDEF, ls.get('par', {}));
 if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
@@ -905,7 +905,7 @@ function drawShore() {
     const lat = ll0.lat + (ll1.lat - ll0.lat) * (py + 0.5) / h, lon = ll0.lng + (ll1.lng - ll0.lng) * (px_ + 0.5) / w;
     const [fi, fj] = GRID.g.px(lon, lat), i = Math.floor(fi), j = Math.floor(fj);
     if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.ny) continue;
-    const H = RES.wse[j * GRID.nx + i]; if (!isFinite(H)) continue;
+    const H = wseNah(i, j); if (!isFinite(H)) continue;
     const [E, N] = A(fi - 0.5, fj - 0.5), z = dgmAt(E, N);
     if (isFinite(z) && z < H) wet[py * w + px_] = 1 + Math.min(254, Math.round((H - z) * 40));
   }
@@ -921,12 +921,46 @@ function drawShore() {
   x.putImageData(im, 0, 0);
   shoreLy = L.imageOverlay(c.toDataURL(), [[ll1.lat, ll0.lng], [ll0.lat, ll1.lng]], { interactive: false }).addTo(map);
 }
-map.on('moveend', () => { if (DGM) drawShore(); });
+map.on('moveend', () => { if (DGM) { drawShore(); drawDry(); } });
 // Niedrigwasser: trocken fallende Flächen (Sand), freie Buhnen (Stein)
 let dryLy = null;
+// Wasserspiegel an einer Zelle; an Land nahe am Wasser der Spiegel der nächsten nassen Nachbarzelle (bis 2 Zellen) –
+// so lässt sich die Uferlinie innerhalb der Rechenzelle aus dem 2-m-Gelände bestimmen
+function wseNah(i, j) {
+  const { nx, ny } = GRID; let H = RES.wse[j * nx + i]; if (isFinite(H)) return H;
+  let best = NaN, bd = 9;
+  for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue; const v = RES.wse[jj * nx + ii], d = a * a + b * b; if (isFinite(v) && d < bd && !(RES.flood && RES.flood[jj * nx + ii])) { bd = d; best = v; } }
+  return best;
+}
+// Trockenfallende Flächen pixelgenau aus der DGM-W-Sohle (2 m, bilinear): trocken ist, was über dem Wasserspiegel liegt,
+// aber höchstens 0,6 m – also Sandbänke, Kiesufer und Buhnenfelder, nicht das hohe Land dahinter
+function drawDryFein() {
+  const sz = map.getSize(), st = map.getZoom() >= 17 ? 1 : 2, w = Math.ceil(sz.x / st), h = Math.ceil(sz.y / st);
+  const c = el('canvas', { width: w, height: h }), x = c.getContext('2d'), im = x.createImageData(w, h), d = im.data, A = gridUTM(GRID.g);
+  const ll0 = map.containerPointToLatLng({ x: 0, y: 0 }), ll1 = map.containerPointToLatLng({ x: sz.x, y: sz.y });
+  const { nx, ny } = GRID, Hc = new Map(); let n = 0;
+  for (let py = 0; py < h; py++) for (let px_ = 0; px_ < w; px_++) {
+    const lat = ll0.lat + (ll1.lat - ll0.lat) * (py + 0.5) / h, lon = ll0.lng + (ll1.lng - ll0.lng) * (px_ + 0.5) / w;
+    const [fi, fj] = GRID.g.px(lon, lat), i = Math.floor(fi), j = Math.floor(fj);
+    if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+    const k = j * nx + i; if (RES.flood && RES.flood[k]) continue;
+    let H = Hc.get(k); if (H === undefined) { H = wseNah(i, j); Hc.set(k, H); }
+    if (!isFinite(H)) continue;
+    const [E, N] = A(fi - 0.5, fj - 0.5), z = dgmAt(E, N); if (!isFinite(z)) continue;
+    const ue = z - H; if (ue < 0 || ue > 0.6) continue;
+    const o = (py * w + px_) * 4;
+    if (RES.dry[k] === 3 || (GRID.R.groyne && GRID.R.groyne[k])) { d[o] = 150; d[o + 1] = 150; d[o + 2] = 150; d[o + 3] = 245; }
+    else { const t = ue / 0.6; d[o] = 246 - 20 * t; d[o + 1] = 226 - 30 * t; d[o + 2] = 160 - 50 * t; d[o + 3] = 235 - 90 * t; }
+    n++;
+  }
+  if (!n) return;
+  x.putImageData(im, 0, 0);
+  dryLy = L.imageOverlay(c.toDataURL(), [[ll1.lat, ll0.lng], [ll0.lat, ll1.lng]], { interactive: false }).addTo(map);
+}
 function drawDry() {
   if (dryLy) { map.removeLayer(dryLy); dryLy = null; }
   if (!RES || !RES.dry || !SHOW.dry) return;
+  if (DGM && RES.wse && map.getZoom() >= 14) return drawDryFein();
   const { nx, ny } = GRID, c = el('canvas', { width: nx, height: ny }), x = c.getContext('2d'), im = x.createImageData(nx, ny), d = im.data; let n = 0;
   const C = [null, [246, 226, 160, 235], [232, 200, 110, 235], [150, 150, 150, 245]];
   for (let k = 0; k < nx * ny; k++) { const q = C[RES.dry[k]]; if (!q) continue; d.set(q, k * 4); n++; }
