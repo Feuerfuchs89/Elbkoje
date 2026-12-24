@@ -34,6 +34,7 @@ header h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.2px;flex:none}
 .rb{position:absolute;right:10px;z-index:800;display:flex;flex-direction:column;gap:10px;top:10px}
 .rb button{width:56px;height:56px;border-radius:16px;border:0;background:var(--btn);color:var(--btxt);font-size:24px;box-shadow:0 3px 10px #0006;cursor:pointer}
 .rb button.on{background:#ffd76a}
+#fabV{position:absolute;right:10px;z-index:800;top:418px;border:0;border-radius:28px;background:#1f6fb2;color:#fff;font-weight:700;font-size:15px;padding:11px 16px;box-shadow:0 3px 10px #0006;cursor:pointer}#fabV.an{background:#e2683c}
 #fab{position:absolute;right:10px;z-index:800;top:350px;border:0;border-radius:28px;background:var(--green);color:#fff;font-weight:700;font-size:17px;padding:14px 20px;box-shadow:0 3px 10px #0006;cursor:pointer}
 #legend{position:absolute;left:10px;z-index:700;padding:6px 10px;border-radius:10px;background:#0f2338e8;color:var(--txt);font-size:12px;display:none}
 #legend .bar{width:180px;height:10px;border-radius:5px;margin:4px 0}
@@ -166,7 +167,7 @@ canvas.spark{width:100%;height:90px;background:#0b1a29;border-radius:10px}
    <p class="mut">Ohne Peilung ist die Sohle ein Modell. Hier kannst du es an dein Wissen anpassen (z. B. bekannte Tiefen im Hafen).</p>
    <div id="parBox"></div>
    <h3>Daten</h3>
-   <div class="fld"><span>Rasterweite (m)</span><select id="csSel"><option>6</option><option>8</option><option selected>10</option><option>14</option></select></div>
+   <div class="fld"><span>Rasterweite (m)</span><select id="csSel"><option>4</option><option>5</option><option selected>6</option><option>8</option><option>10</option><option>14</option></select></div>
    <div class="row"><button class="btn" id="reOSM">OSM-Daten neu laden</button><button class="btn alt" id="reBuild">Raster neu aufbauen</button><button class="btn alt" id="parReset">Werte zurücksetzen</button></div>
    <div class="kv" id="dataKV"></div>
   </div>
@@ -234,6 +235,7 @@ const el = (t, a = {}, ...c) => { const e = document.createElement(t); Object.as
 const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? '–' : Number(x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ls = { get(k, d) { try { const v = localStorage.getItem('elbkoje.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('elbkoje.' + k, JSON.stringify(v)); } catch (e) {} } };
 let P = Object.assign({}, PDEF, ls.get('par', {}));
+if (!P.csV) { P.cs = 6; P.csV = 2; }   // feineres Standardraster (vorher 10 m)
 let SZ = Object.assign({ WM: 0 }, ls.get('szen', { W: CFG.MW, QE: CFG.MQ - CFG.MQmulde, QM: CFG.MQmulde, src: 'MW' }));
 let FARBE = Object.assign({ E: '#5fd4f5', M: '#d9a75f' }, ls.get('farbe', {}));
 let GRID = null, OSM = null, RES = null, PROG = null, LIVE = {}, HARB = [], NAMED = [];
@@ -251,7 +253,7 @@ ui.innerHTML = `
  <button class="card" id="ebtn">Ebenen ▸</button>
  <div class="card" id="ebene"></div>
  <div class="rb"><button id="bZin" title="Vergrößern">+</button><button id="bZout" title="Verkleinern">−</button><button id="bHome" title="Ausschnitt">⌂</button><button id="bGps" title="Mein Standort">📍</button><button id="bMeas" title="Messen">📏</button></div>
- <button id="fab">◎ Kolke</button>
+ <button id="fab">◎ Kolke</button><button id="fabV">≋ Tempo</button>
  <div id="legend"></div>`;
 const cv = el('canvas', { id: 'cv' }); map.getContainer().append(cv);
 L.DomEvent.disableClickPropagation(ui); L.DomEvent.disableScrollPropagation(ui);
@@ -565,6 +567,44 @@ function buildSpeed() {
   const { nx, ny } = GRID, N = nx * ny; SPD = new Float32Array(N); let n = 0;
   for (let k = 0; k < N; k++) if (RES.wet[k]) { SPD[k] = Math.hypot(RES.u[k], RES.v[k]); n++; }
   wetIdx = new Int32Array(n); n = 0; for (let k = 0; k < N; k++) if (RES.wet[k]) wetIdx[n++] = k;
+  buildSmooth();
+}
+// Geglättetes Strömungsfeld für die Partikel: 2 Durchgänge eines 3×3-Binomialfilters nur über nasse Zellen (die
+// Rasterstufen verschwinden, Wirbel und Strömungskanten bleiben), dazu je Zelle die Normale zum Ufer (aus dem Nass/Trocken-
+// Feld) – am Ufer wird die Komponente ins Land entfernt, das Wasser gleitet entlang der Böschung statt anzustoßen.
+let SMU = null, SMV = null, WNX = null, WNY = null, SPDS = null, VMED = null;
+function buildSmooth() {
+  const { nx, ny } = GRID, N = nx * ny, wet = RES.wet;
+  let a = new Float32Array(N), b = new Float32Array(N);
+  for (let k = 0; k < N; k++) if (wet[k]) { a[k] = RES.u[k]; b[k] = RES.v[k]; }
+  const W = [1, 2, 1];
+  for (let pass = 0; pass < 2; pass++) {
+    const a2 = new Float32Array(N), b2 = new Float32Array(N);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i; if (!wet[k]) continue;
+      if (FID && FID[k] >= 0) { a2[k] = a[k]; b2[k] = b[k]; continue; }   // Buhnenkessel rechnet eigen
+      let su = 0, sv = 0, sw = 0;
+      for (let dj = -1; dj <= 1; dj++) { const jj = j + dj; if (jj < 0 || jj >= ny) continue;
+        for (let di = -1; di <= 1; di++) { const ii = i + di; if (ii < 0 || ii >= nx) continue; const q = jj * nx + ii; if (!wet[q]) continue;
+          const w = W[di + 1] * W[dj + 1]; su += a[q] * w; sv += b[q] * w; sw += w; } }
+      a2[k] = su / sw; b2[k] = sv / sw;
+    }
+    a = a2; b = b2;
+  }
+  // Geschwindigkeitsbetrag erhalten (Glätten soll die Richtung beruhigen, nicht die Strömung abbremsen)
+  for (let k = 0; k < N; k++) if (wet[k]) { const m0 = Math.hypot(RES.u[k], RES.v[k]), m1 = Math.hypot(a[k], b[k]); if (m1 > 1e-6) { const f = Math.min(1.6, (0.5 * m0 + 0.5 * m1) / m1); a[k] *= f; b[k] *= f; } }
+  SMU = a; SMV = b; WNX = new Float32Array(N); WNY = new Float32Array(N);
+  SPDS = new Float32Array(N); const vs = [];
+  for (let k = 0; k < N; k++) if (wet[k]) { SPDS[k] = Math.hypot(a[k], b[k]); if (!(RES.flood && RES.flood[k])) vs.push(SPDS[k]); }
+  vs.sort((p, q) => p - q); VMED = vs.length ? Math.max(0.05, vs[vs.length >> 1]) : null;
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const k = j * nx + i; if (!wet[k]) continue;
+    // Gradient des Trockenanteils (Sobel), zeigt ins Land
+    const d = q => wet[q] ? 0 : 1;
+    const gx = (d(k - nx + 1) + 2 * d(k + 1) + d(k + nx + 1)) - (d(k - nx - 1) + 2 * d(k - 1) + d(k + nx - 1));
+    const gy = (d(k + nx - 1) + 2 * d(k + nx) + d(k + nx + 1)) - (d(k - nx - 1) + 2 * d(k - nx) + d(k - nx + 1));
+    const l = Math.hypot(gx, gy); if (l > 0) { WNX[k] = gx / l; WNY[k] = gy / l; }
+  }
 }
 let VIEW = null;
 function viewBox() {
@@ -635,14 +675,21 @@ function vel(i, j) {   // bilinear, Zellen pro Sekunde
   return velGrid(i, j);
 }
 function velGrid(i, j) {
-  const { nx, ny, cs } = GRID, i0 = Math.floor(i), j0 = Math.floor(j), fi = i - i0, fj = j - j0; let u = 0, v = 0, w = 0;
+  const { nx, ny, cs } = GRID, i0 = Math.floor(i), j0 = Math.floor(j), fi = i - i0, fj = j - j0; let u = 0, v = 0, w = 0, wx = 0, wy = 0;
+  const U = SMU || RES.u, V = SMV || RES.v;
   for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
     const ii = i0 + a, jj = j0 + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
     const k = jj * nx + ii; if (!RES.wet[k]) continue;
-    const ww = (a ? fi : 1 - fi) * (b ? fj : 1 - fj); u += RES.u[k] * ww; v += RES.v[k] * ww; w += ww;
+    const ww = (a ? fi : 1 - fi) * (b ? fj : 1 - fj); u += U[k] * ww; v += V[k] * ww; w += ww;
+    if (WNX) { wx += WNX[k] * ww; wy += WNY[k] * ww; }
   }
   if (w < 0.15) return null;
-  return [u / w / cs, -v / w / cs];
+  let du = u / w / cs, dv = -v / w / cs;
+  if (wx || wy) {   // Uferrand: Anteil ins Land wegnehmen (je näher am Land, desto mehr)
+    const l = Math.hypot(wx, wy), nX = wx / l, nY = wy / l, into = du * nX + dv * nY, near = Math.min(1, (1 - w) * 2 + l / w * 0.6);
+    if (into > 0) { du -= into * nX * near; dv -= into * nY * near; }
+  }
+  return [du, dv];
 }
 function clearCv() { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); }
 function sizeCv() { const s = map.getSize(), r = window.devicePixelRatio || 1; cv.width = s.x * r; cv.height = s.y * r; cv.style.width = s.x + 'px'; cv.style.height = s.y + 'px'; cv.getContext('2d').setTransform(r, 0, 0, r, 0, 0); }
@@ -672,11 +719,21 @@ function anim() {
     const vv = vel(p.i, p.j);
     if (!vv || p.age++ > p.life || p.st > 25) { spawn(p); continue; }
     if (Math.hypot(vv[0], vv[1]) * dt < 0.004) p.st++; else p.st = 0;   // im Totwasser hängengeblieben → neu starten
-    let i1 = p.i + vv[0] * dt, j1 = p.j + vv[1] * dt;
+    // Runge-Kutta 2. Ordnung, in Teilschritten von höchstens 0,35 Zellen – Bahnen folgen Kurven und Wirbeln sauber
+    let i1 = p.i, j1 = p.j; const pts = []; const nSub = Math.min(6, Math.max(1, Math.ceil(Math.hypot(vv[0], vv[1]) * dt / 0.35))), h = dt / nSub;
+    for (let q = 0; q < nSub; q++) {
+      const k1 = q ? vel(i1, j1) : vv; if (!k1) break;
+      const k2 = vel(i1 + k1[0] * h * 0.5, j1 + k1[1] * h * 0.5) || k1;
+      i1 += k2[0] * h; j1 += k2[1] * h; if (q < nSub - 1) pts.push(i1, j1);
+    }
     if (RES.fld) { const kk = Math.round(p.j) * GRID.nx + Math.round(p.i); if (RES.fld[kk] === 3) { const sp0 = Math.hypot(vv[0], vv[1]) * dt; i1 += (Math.random() - 0.5) * 1.6 * sp0; j1 += (Math.random() - 0.5) * 1.6 * sp0; } }   // Mischungsschicht an der Kopflinie
     const sp = Math.hypot(vv[0], vv[1]) * GRID.cs, b = Math.min(5, Math.round(mixAt(p.i, p.j) * 5)) * 4 + Math.min(3, Math.floor(sp / 0.45));
     const x0 = o.x + A[0] * p.i + A[2] * p.j, y0 = o.y + A[1] * p.i + A[3] * p.j, x1 = o.x + A[0] * i1 + A[2] * j1, y1 = o.y + A[1] * i1 + A[3] * j1;
-    if (x1 > -20 && y1 > -20 && x1 < s.x + 20 && y1 < s.y + 20) buckets[b].push(x0, y0, x1, y1);
+    if (x1 > -20 && y1 > -20 && x1 < s.x + 20 && y1 < s.y + 20) {
+      let px = x0, py = y0;
+      for (let q = 0; q < pts.length; q += 2) { const xx = o.x + A[0] * pts[q] + A[2] * pts[q + 1], yy = o.y + A[1] * pts[q] + A[3] * pts[q + 1]; buckets[b].push(px, py, xx, yy); px = xx; py = yy; }
+      buckets[b].push(px, py, x1, y1);
+    }
     p.i = i1; p.j = j1;
   }
   buckets.forEach((L_, b) => { if (!L_.length) return; c.strokeStyle = COL[b]; c.beginPath(); for (let a = 0; a < L_.length; a += 4) { c.moveTo(L_[a], L_[a + 1]); c.lineTo(L_[a + 2], L_[a + 3]); } c.stroke(); });
@@ -686,7 +743,8 @@ map.on('movestart zoomstart', clearCv); map.on('zoomend', () => { if (RES) drawH
 /* ================================================================ Farbflächen */
 const RASTER = {
   aus: { n: 'keine' },
-  v: { n: 'Geschwindigkeit (m/s)', lo: 0, hi: 2, f: k => SPD[k], pal: 'flow' },
+  v: { n: 'Strömungsgeschwindigkeit (m/s)', lo: 0, hi: 1.6, f: k => SPDS ? SPDS[k] : SPD[k], pal: 'flow', fein: true, mitte: 'langsam ◂ ▸ schnell' },
+  vrel: { n: 'Schneller / langsamer als im Schnitt (Faktor)', lo: -1.3, hi: 1.3, f: k => SPDS && VMED ? Math.log2(Math.max(0.05, SPDS[k]) / VMED) : NaN, pal: 'tempo', fein: true, mitte: 'langsamer ◂ ▸ schneller', lab: ['× 0,4', '× 2,5'] },
   mix: { n: 'Elbe/Mulde-Mischung (Anteil Mulde)', lo: 0, hi: 1, f: k => RES.mix ? RES.mix[k] : 0, pal: 'mix' },
   h: { n: 'Tiefe – Modell (m)', lo: 0, hi: 6, f: k => RES.h[k], pal: 'depth' },
   th: { n: 'Sohlbelastung (Shields θ/θc)', lo: 0, hi: 3, f: k => RES.theta[k] / P.thetaC, pal: 'heat' },
@@ -700,6 +758,7 @@ const RASTER = {
 function pal(name, x) {   // x 0..1 → [r,g,b,a]
   const ramp = (stops, x) => { const n = stops.length - 1, s = Math.min(n - 1, Math.floor(x * n)), f = x * n - s, a = stops[s], b = stops[s + 1]; return a.map((v, i) => v + (b[i] - v) * f); };
   if (name === 'mix') { const a = hex(FARBE.E), b = hex(FARBE.M); return a.map((v, i) => v + (b[i] - v) * x).concat([215]); }
+  if (name === 'tempo') return x < 0.5 ? ramp([[40, 90, 220, 230], [110, 170, 240, 150], [200, 210, 220, 30]], x * 2) : ramp([[200, 210, 220, 30], [250, 170, 90, 160], [235, 50, 40, 235]], (x - 0.5) * 2);
   if (name === 'flow') return ramp([[20, 50, 90, 150], [40, 140, 190, 190], [120, 220, 230, 210], [250, 230, 120, 225], [240, 90, 60, 235]], x);
   if (name === 'depth') return ramp([[230, 214, 150, 200], [120, 200, 220, 190], [40, 120, 190, 200], [15, 45, 110, 215]], x);
   if (name === 'flood') return ramp([[200, 40, 60, 210], [240, 150, 60, 200], [240, 220, 110, 185], [120, 200, 230, 170], [60, 110, 200, 160]], x);
@@ -710,9 +769,11 @@ function pal(name, x) {   // x 0..1 → [r,g,b,a]
 }
 function drawRaster() {
   if (LY.raster) { map.removeLayer(LY.raster); LY.raster = null; }
+  tempoBtn();
   const R = RASTER[SHOW.raster]; legend(R);
   if (!RES || !R || !R.f || (R.need === 'prog' && !PROG)) return;
   if (R.need === 'ter' && !GRID.ter) { toast('Dafür fehlt das Geländemodell (in der Seekoje die Action „Gelände Dessau“ starten).', 6000); return; }
+  if (R.fein) return drawRasterFein(R);
   const { nx, ny } = GRID, c = el('canvas', { width: nx, height: ny }), x = c.getContext('2d'), im = x.createImageData(nx, ny), d = im.data;
   for (let k = 0; k < nx * ny; k++) {
     if (!R.all && !RES.wet[k]) continue;
@@ -723,6 +784,28 @@ function drawRaster() {
   x.putImageData(im, 0, 0);
   const g = GRID.g;
   LY.raster = L.imageOverlay(c.toDataURL(), [[g.S, g.W], [g.N, g.E]], { opacity: 0.85, interactive: false }).addTo(map);
+}
+// Strömungsfarben weich: 3-fach überabgetastet, Werte bilinear zwischen nassen Zellmitten, Rand weich ausgeblendet
+function drawRasterFein(R) {
+  const { nx, ny } = GRID, F = Math.max(1, Math.min(3, Math.floor(Math.sqrt(5e6 / (nx * ny))))), W = nx * F, H = ny * F, val = new Float32Array(nx * ny).fill(NaN);
+  for (let k = 0; k < nx * ny; k++) if (RES.wet[k]) { const v = R.f(k); if (isFinite(v)) val[k] = v; }
+  const c = el('canvas', { width: W, height: H }), x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data;
+  for (let py = 0; py < H; py++) {
+    const fj = (py + 0.5) / F - 0.5, j0 = Math.floor(fj), ty = fj - j0;
+    for (let px_ = 0; px_ < W; px_++) {
+      const fi = (px_ + 0.5) / F - 0.5, i0 = Math.floor(fi), tx = fi - i0;
+      let s_ = 0, w_ = 0;
+      for (let b = 0; b < 2; b++) { const jj = j0 + b; if (jj < 0 || jj >= ny) continue;
+        for (let a = 0; a < 2; a++) { const ii = i0 + a; if (ii < 0 || ii >= nx) continue; const v = val[jj * nx + ii]; if (v !== v) continue;
+          const w = (a ? tx : 1 - tx) * (b ? ty : 1 - ty); s_ += v * w; w_ += w; } }
+      if (w_ < 0.3) continue;
+      const t = Math.max(0, Math.min(1, (s_ / w_ - R.lo) / (R.hi - R.lo))), q = pal(R.pal, t), o = (py * W + px_) * 4;
+      d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3] * Math.min(1, (w_ - 0.3) / 0.4);
+    }
+  }
+  x.putImageData(im, 0, 0);
+  const g = GRID.g, want = SHOW.raster;
+  c.toBlob(bl => { if (SHOW.raster !== want) return; if (LY.raster) map.removeLayer(LY.raster); LY.raster = L.imageOverlay(URL.createObjectURL(bl), [[g.S, g.W], [g.N, g.E]], { opacity: 0.85, interactive: false }).addTo(map); });
 }
 let shoreLy = null;
 function drawShore() {
@@ -766,7 +849,7 @@ function legend(R) {
   const lg = $('#legend');
   if (!R || !R.f) { lg.style.display = 'none'; return; }
   const st = []; for (let a = 0; a <= 10; a++) { const q = pal(R.pal, a / 10); st.push(`rgba(${q[0] | 0},${q[1] | 0},${q[2] | 0},${Math.max(q[3], 120) / 255}) ${a * 10}%`); }
-  lg.innerHTML = `<div>${R.n}</div><div class="bar" style="background:linear-gradient(90deg,${st.join(',')})"></div><div class="lr"><span>${fmt(R.lo, R.lo % 1 ? 1 : 0)}</span><span>${R.pal === 'div' ? 'Kolk ◂ ▸ Bank' : R.pal === 'veg' ? 'Sträucher · Gebüsch · Wald' : R.pal === 'flood' ? 'früh ◂ ▸ spät' : ''}</span><span>${fmt(R.hi, R.hi % 1 ? 1 : 0)}</span></div>`;
+  lg.innerHTML = `<div>${R.n}</div><div class="bar" style="background:linear-gradient(90deg,${st.join(',')})"></div><div class="lr"><span>${R.lab ? R.lab[0] : fmt(R.lo, R.lo % 1 ? 1 : 0)}</span><span>${R.mitte ? R.mitte : R.pal === 'div' ? 'Kolk ◂ ▸ Bank' : R.pal === 'veg' ? 'Sträucher · Gebüsch · Wald' : R.pal === 'flood' ? 'früh ◂ ▸ spät' : ''}</span><span>${R.lab ? R.lab[1] : fmt(R.hi, R.hi % 1 ? 1 : 0)}</span></div>`;
   lg.style.display = 'block'; posLegend();
 }
 function posLegend() { const sh = $('#sheet').getBoundingClientRect(); $('#legend').style.bottom = (window.innerHeight - sh.top + 8) + 'px'; }
@@ -1050,6 +1133,14 @@ $('#bGps').onclick = () => {
 };
 $('#bMeas').onclick = () => { measOn = !measOn; $('#bMeas').classList.toggle('on', measOn); measPts = []; LY.meas.clearLayers(); toast(measOn ? 'Messen: Punkte auf der Karte antippen' : 'Messen beendet'); };
 $('#fab').onclick = () => { tab('kolke'); setSheet('gross'); };
+// Tempo-Knopf: aus → Geschwindigkeit → schneller/langsamer als im Schnitt → aus
+$('#fabV').onclick = () => {
+  const n = SHOW.raster === 'v' ? 'vrel' : SHOW.raster === 'vrel' ? 'aus' : 'v';
+  SHOW.raster = n; ls.set('show', SHOW); $('#rasterSel').value = n; drawRaster(); ebenen(); tempoBtn();
+  toast(n === 'v' ? 'Farbe zeigt die Strömungsgeschwindigkeit' : n === 'vrel' ? 'Rot = schneller, Blau = langsamer als im Schnitt' : 'Tempo-Farben aus', 2500);
+};
+function tempoBtn() { const b = $('#fabV'); b.classList.toggle('an', SHOW.raster === 'v' || SHOW.raster === 'vrel'); b.textContent = SHOW.raster === 'vrel' ? '≋ ± Tempo' : '≋ Tempo'; }
+tempoBtn();
 $('#pc').onclick = () => { tab('pegel'); setSheet(''); };
 function setSheet(m) { $('#sheet').className = m; setTimeout(posLegend, 300); }
 $('#gK').onclick = () => setSheet($('#sheet').className === 'gross' ? '' : 'zu');
@@ -1124,7 +1215,7 @@ function buildFromOSM() {
   setTimeout(() => {
     try {
       PREP = prepare(OSM);
-      const cs = P.cs || 10; $('#csSel').value = cs;
+      const cs = P.cs || 6; $('#csSel').value = cs;
       const R = rasterize(PREP, cs);
       GRID = { nx: R.nx, ny: R.ny, cs, g: R.g, R };
       if (DGM) { busy('Lege DGM-W-Sohle auf das Netz …'); GRID.zbed = zbedFor(R); }
